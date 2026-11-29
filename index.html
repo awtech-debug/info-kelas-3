@@ -35,6 +35,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
     <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <style>
@@ -47,6 +48,273 @@
             .no-print { display: none !important; }
             body { background: #ffffff !important; }
         }
+    
+        /* === Scoped Styles: Aplikasi Analisis Soal & KKTP === */
+    #soalAnalysisSuite {
+      --primary: #14453d;
+      --primary-light: #1e6055;
+      --primary-soft: #e6f4f1;
+      --accent: #0f766e;
+      --bg: #f3f6f5;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    #soalAnalysisSuite * { box-sizing: border-box; margin: 0; padding: 0; }
+    #soalAnalysisSuite {
+      font-family: 'Segoe UI', Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 40px;
+    }
+#soalAnalysisSuite header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      color: #fff;
+      padding: 16px 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+#soalAnalysisSuite .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+#soalAnalysisSuite .header-title h1 { font-size: 1.15rem; font-weight: 700; }
+#soalAnalysisSuite .header-title p { font-size: 0.8rem; opacity: 0.9; }
+#soalAnalysisSuite .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#soalAnalysisSuite .nav-tabs {
+      max-width: 1200px;
+      margin: 14px auto 0;
+      padding: 0 12px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+#soalAnalysisSuite .tab-btn {
+      background: #e2e8f0;
+      color: #334155;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px 8px 0 0;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+#soalAnalysisSuite .tab-btn.active {
+      background: var(--card);
+      color: var(--primary);
+      box-shadow: 0 -2px 6px rgba(0,0,0,0.05);
+      border-top: 3px solid var(--primary);
+    }
+#soalAnalysisSuite .container { max-width: 1200px; margin: 0 auto; padding: 0 12px; }
+#soalAnalysisSuite .tab-panel {
+      display: none;
+      background: var(--card);
+      border-radius: 0 var(--radius) var(--radius) var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+#soalAnalysisSuite .tab-panel.active { display: block; }
+#soalAnalysisSuite h2.section-title {
+      font-size: 1.05rem;
+      color: var(--primary);
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--primary-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+#soalAnalysisSuite .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+#soalAnalysisSuite .form-group { display: flex; flex-direction: column; gap: 4px; }
+#soalAnalysisSuite .form-group label { font-size: 0.78rem; font-weight: 600; color: #475569; }
+#soalAnalysisSuite input, #soalAnalysisSuite select, #soalAnalysisSuite textarea {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+#soalAnalysisSuite input:focus, #soalAnalysisSuite select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(20, 69, 61, 0.12);
+    }
+#soalAnalysisSuite .input-highlight { background: var(--primary-soft); border-color: #99f6e4; }
+#soalAnalysisSuite .btn {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+#soalAnalysisSuite .btn-primary { background: var(--primary); color: #fff; }
+#soalAnalysisSuite .btn-primary:hover { background: var(--primary-light); }
+#soalAnalysisSuite .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+#soalAnalysisSuite .btn-outline:hover { background: var(--primary-soft); }
+#soalAnalysisSuite .btn-danger { background: #dc2626; color: #fff; }
+#soalAnalysisSuite .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+#soalAnalysisSuite .upload-box {
+      border: 2px dashed #5eead4;
+      background: #f0fdfa;
+      border-radius: var(--radius);
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+#soalAnalysisSuite .upload-box p { font-size: 0.85rem; color: #334155; margin-bottom: 10px; }
+#soalAnalysisSuite .upload-status { margin-top: 10px; font-size: 0.85rem; font-weight: 600; color: var(--primary); }
+#soalAnalysisSuite .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+#soalAnalysisSuite table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+#soalAnalysisSuite th {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      text-align: center;
+      padding: 9px 8px;
+      border: 1px solid #1e6055;
+      white-space: nowrap;
+    }
+#soalAnalysisSuite td { padding: 6px 8px; border: 1px solid #e2e8f0; vertical-align: middle; }
+#soalAnalysisSuite tr:nth-child(even) td { background: #f8fafc; }
+#soalAnalysisSuite td input, #soalAnalysisSuite td select { width: 100%; padding: 5px 6px; font-size: 0.82rem; }
+#soalAnalysisSuite .center { text-align: center; }
+#soalAnalysisSuite .right { text-align: right; }
+#soalAnalysisSuite .bold { font-weight: 700; }
+#soalAnalysisSuite .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+#soalAnalysisSuite .badge-tuntas { background: var(--success-bg); color: var(--success-text); }
+#soalAnalysisSuite .badge-tidak { background: var(--danger-bg); color: var(--danger-text); }
+#soalAnalysisSuite .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+#soalAnalysisSuite .badge-info { background: #e0f2fe; color: #075985; }
+#soalAnalysisSuite .student-selector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: var(--primary-soft);
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+#soalAnalysisSuite .quick-item-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+#soalAnalysisSuite .quick-item-info { flex: 1 1 240px; }
+#soalAnalysisSuite .quick-item-info .q-head { font-weight: 700; color: var(--primary); font-size: 0.9rem; }
+#soalAnalysisSuite .quick-item-info .q-desc { font-size: 0.78rem; color: var(--muted); }
+#soalAnalysisSuite .opt-btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+#soalAnalysisSuite .opt-btn {
+      min-width: 40px;
+      height: 38px;
+      border: 1.5px solid #94a3b8;
+      background: #fff;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: #334155;
+    }
+#soalAnalysisSuite .opt-btn.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+#soalAnalysisSuite .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+#soalAnalysisSuite .stat-card {
+      background: var(--primary-soft);
+      border-left: 4px solid var(--primary);
+      padding: 12px;
+      border-radius: 8px;
+    }
+#soalAnalysisSuite .stat-card .stat-lbl { font-size: 0.75rem; color: #475569; font-weight: 600; }
+#soalAnalysisSuite .stat-card .stat-val { font-size: 1.35rem; font-weight: 800; color: var(--primary); }
+#soalAnalysisSuite .print-header { display: none; }
+#soalAnalysisSuite .signature-box {
+      margin-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+#soalAnalysisSuite .sig-col { min-width: 240px; text-align: center; font-size: 0.88rem; }
+#soalAnalysisSuite .sig-space { height: 64px; }
+@media print {
+#soalAnalysisSuite @page { size: A4 landscape; margin: 10mm; }
+/* body print handled */
+#soalAnalysisSuite header, #soalAnalysisSuite .nav-tabs, #soalAnalysisSuite .no-print { display: none !important; }
+#soalAnalysisSuite .container { max-width: 100%; padding: 0; }
+#soalAnalysisSuite .tab-panel { display: none !important; box-shadow: none; padding: 0; }
+#soalAnalysisSuite .tab-panel.print-target { display: block !important; }
+#soalAnalysisSuite .print-header {
+        display: block;
+        text-align: center;
+        margin-bottom: 12px;
+        border-bottom: 2px solid #000;
+        padding-bottom: 8px;
+}
+#soalAnalysisSuite th {
+        background: #14453d !important;
+        color: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+#soalAnalysisSuite .badge-tuntas { background: #dcfce7 !important; color: #166534 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+#soalAnalysisSuite .badge-tidak { background: #fee2e2 !important; color: #991b1b !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-mimblue-200 selection:text-mimblue-900">
@@ -839,6 +1107,10 @@
                     <i data-lucide="settings" class="w-4 h-4"></i>
                     <span>Pengaturan & Logo</span>
                 </button>
+                <button type="button" id="tTabBtn-soalkktp" onclick="switchTeacherTab('soalkktp')" class="teacher-tab-btn px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span>Analisis Soal & KKTP</span>
+                </button>
             </div>
 
             <!-- Teacher Tab 1: Students & Photos -->
@@ -1581,6 +1853,289 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                                 <button type="button" onclick="resetMadrasahLogoDefault()" class="block px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">Reset Logo Bawaan</button>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teacher Tab: Analisis Butir Soal & KKTP (Terintegrasi) -->
+            <div id="tTabContent-soalkktp" class="teacher-tab-content hidden bg-white rounded-3xl shadow-xs border border-slate-200 p-4 sm:p-6 space-y-5">
+                <div id="soalAnalysisSuite">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-emerald-900 text-white p-4 rounded-2xl mb-4 no-print">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-extrabold">Analisis Butir Soal &amp; KKTP — MI Muhammadiyah 1 Slinga</h3>
+                            <p class="text-[11px] text-emerald-100">Kisi-Kisi (PDF/DOCX/XLSX), PG/PGK/Menjodohkan/Isian/Uraian, Peringkat, KKTP &amp; Ekspor Excel (.xlsx)</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="soalExportToExcel()">📥 Unduh Excel (.xlsx)</button>
+                            <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="soalPrintActiveReport()">🖨️ Cetak PDF / Landscape</button>
+                        </div>
+                    </div>
+
+                    <div class="nav-tabs no-print" style="margin-top:0; padding:0; margin-bottom:0;">
+                        <button type="button" class="tab-btn active" id="soalSubBtn-kisi" onclick="soalSwitchTab('tab-kisi', this)">1. Identitas, Kisi-Kisi &amp; Kunci</button>
+                        <button type="button" class="tab-btn" id="soalSubBtn-input" onclick="soalSwitchTab('tab-input', this)">2. Input Jawaban Siswa</button>
+                        <button type="button" class="tab-btn" id="soalSubBtn-hasil" onclick="soalSwitchTab('tab-hasil', this)">3. Laporan Nilai, Rank &amp; KKTP</button>
+                        <button type="button" class="tab-btn" id="soalSubBtn-analisis" onclick="soalSwitchTab('tab-analisis', this)">4. Analisis Butir Soal &amp; Kisi-Kisi</button>
+                    </div>
+
+                    <div class="container" style="padding:0;">
+                        <div id="tab-kisi" class="tab-panel active">
+    <h2 class="section-title">
+      <span>A. Identitas Madrasah, Mata Pelajaran &amp; Parameter</span>
+      <button class="btn btn-outline btn-sm" onclick="soalResetDefaultData()">🔄 Reset Contoh Awal</button>
+    </h2>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Nama Madrasah</label>
+        <input type="text" id="meta-sekolah" value="MI Muhammadiyah 1 Slinga" class="input-highlight" onchange="soalSaveState()" />
+      </div>
+      <div class="form-group">
+        <label>Mata Pelajaran (12 Mapel Kelas 3)</label>
+        <select id="meta-mapel" class="input-highlight" onchange="soalSaveState()">
+          <option value="Akidah Akhlak">Akidah Akhlak</option>
+          <option value="Al Qur'an Hadis">Al Qur'an Hadis</option>
+          <option value="Fikih">Fikih</option>
+          <option value="SKI">SKI</option>
+          <option value="Bahasa Arab">Bahasa Arab</option>
+          <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+          <option value="Matematika">Matematika</option>
+          <option value="IPAS">IPAS</option>
+          <option value="Pendidikan Pancasila">Pendidikan Pancasila</option>
+          <option value="Bahasa Inggris">Bahasa Inggris</option>
+          <option value="Bahasa Jawa">Bahasa Jawa</option>
+          <option value="Kemuhammadiyahan">Kemuhammadiyahan</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Kelas / Fase</label>
+        <input type="text" id="meta-kelas" value="Kelas 3 / Fase B" class="input-highlight" onchange="soalSaveState()" />
+      </div>
+      <div class="form-group">
+        <label>Pendekatan Kurikulum</label>
+        <input type="text" id="meta-kurikulum" value="Kurikulum Merdeka (Integrasi Kurikulum Berbasis Cinta)" class="input-highlight" onchange="soalSaveState()" />
+      </div>
+      <div class="form-group">
+        <label>Wali Kelas / Guru Mapel</label>
+        <input type="text" id="meta-guru" value="Alfam Atthamimy, M.Pd." class="input-highlight" onchange="soalSaveState()" />
+      </div>
+      <div class="form-group">
+        <label>NIP</label>
+        <input type="text" id="meta-nip" value="-" class="input-highlight" onchange="soalSaveState()" />
+      </div>
+      <div class="form-group">
+        <label>Tempat, Tanggal Tanda Tangan</label>
+        <input type="text" id="meta-tanggal" value="Slinga, 29 November 2026" class="input-highlight" onchange="soalSaveState()" />
+      </div>
+      <div class="form-group">
+        <label>Batas KKTP (Tuntas &ge;)</label>
+        <input type="number" id="meta-kktp" value="70" min="1" max="100" class="input-highlight" onchange="soalRecalculateAll()" />
+      </div>
+    </div>
+
+    <h2 class="section-title">
+      <span>B. Upload &amp; Analisis Otomatis Kisi-Kisi (PDF, DOCX, XLSX)</span>
+    </h2>
+
+    <div class="upload-box" id="drop-zone">
+      <p>
+        <strong>Unggah Dokumen Kisi-Kisi Soal Anda</strong> (format <code>.xlsx</code>, <code>.xls</code>, <code>.docx</code>, atau <code>.pdf</code>).<br/>
+        Mendukung tabel kisi-kisi ASAS/ASAT madrasah (sel gabungan, kolom Bentuk Soal + Nomor Soal, kolom terpisah PILGAN/PGK/JODOH/ISIAN/URAIAN, kode PG/PGK/MJD/PAS/Jdh/IS/UR, level C1–C6, L1–L3, dan Mudah/Sedang/Sulit).
+      </p>
+      <input type="file" id="kisi-file-input" accept=".xlsx,.xls,.docx,.pdf" style="display:none;" onchange="soalHandleKisiUpload(event)" />
+      <button class="btn btn-primary" onclick="document.getElementById('kisi-file-input').click()">📂 Pilih File Kisi-Kisi (PDF / DOCX / XLSX)</button>
+      <div id="upload-status" class="upload-status"></div>
+      <div id="kisi-analysis-summary" style="margin-top:10px; text-align:left; font-size:0.82rem;"></div>
+    </div>
+
+    <h2 class="section-title">
+      <span>C. Daftar Butir Soal, Kunci Jawaban &amp; Bobot Skor</span>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="soalAddQuestionRow()">+ Tambah Soal</button>
+        <button class="btn btn-outline btn-sm" onclick="soalSetQuestionCountPrompt()">Atur Jumlah Soal</button>
+      </div>
+    </h2>
+    <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+      • <strong>PG:</strong> ketik 1 huruf kunci (mis. <code>A</code>).<br/>
+      • <strong>PGK (Pilihan Ganda Kompleks):</strong> pisahkan koma (mis. <code>B,D</code>) — urutan terbalik (<code>D,B</code>) atau benar 1 opsi (<code>A,B</code>) otomatis dihitung proporsional!<br/>
+      • <strong>Menjodohkan, Isian &amp; Uraian:</strong> tulis pedoman jawaban di sini, lalu ketik skor hasil koreksi langsung pada Tab 2.
+    </p>
+
+    <div class="table-wrap">
+      <table id="tbl-questions">
+        <thead>
+          <tr>
+            <th style="width:45px;">No</th>
+            <th style="width:135px;">Jenis Soal</th>
+            <th style="width:140px;">Kunci / Pedoman</th>
+            <th style="width:85px;">Skor Maks</th>
+            <th style="width:75px;">Bobot</th>
+            <th style="width:115px;">Kesukaran (Kisi)</th>
+            <th style="width:165px;">Nilai Kurikulum Cinta</th>
+            <th>Indikator / Kisi-Kisi Pembelajaran</th>
+            <th style="width:50px;">Hapus</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-questions"></tbody>
+        <tfoot>
+          <tr style="background:#e6f4f1; font-weight:700;">
+            <td colspan="3" class="right">TOTAL SKOR MENTAH AKTIF (Konversi ke Nilai 100):</td>
+            <td class="center" id="total-max-score">0</td>
+            <td class="center">100%</td>
+            <td colspan="4" id="summary-q-types" style="font-size:0.8rem; color:#14453d;"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+                        <div id="tab-input" class="tab-panel">
+    <h2 class="section-title">
+      <span>Input Jawaban &amp; Skor Siswa (Kelas 3 — 26 Siswa)</span>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" id="btn-mode-card" onclick="soalToggleInputMode('card')">📱 Mode Kartu HP (Per Siswa)</button>
+        <button class="btn btn-primary btn-sm" id="btn-mode-table" onclick="soalToggleInputMode('table')">📊 Mode Tabel Matriks</button>
+        <button class="btn btn-outline btn-sm" onclick="soalAddStudentRow()">+ Tambah Siswa</button>
+      </div>
+    </h2>
+
+    <div id="input-card-view">
+      <div class="student-selector-bar">
+        <button class="btn btn-outline btn-sm" onclick="soalPrevStudent()">⬅️ Sebelumnya</button>
+        <div style="flex:1; min-width:200px;">
+          <label style="font-size:0.75rem; font-weight:700; display:block;">Pilih Peserta Didik:</label>
+          <select id="select-student-card" style="width:100%; font-weight:700;" onchange="soalRenderStudentCard()"></select>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="soalNextStudent()">Berikutnya ➡️</button>
+        <div style="background:#fff; padding:6px 12px; border-radius:6px; border:1px solid var(--border); text-align:center;">
+          <div style="font-size:0.7rem; color:var(--muted);">Nilai Sementara</div>
+          <div id="card-live-score" style="font-size:1.1rem; font-weight:800; color:var(--primary);">0.00</div>
+        </div>
+      </div>
+      <div id="card-questions-container"></div>
+    </div>
+
+    <div id="input-table-view" style="display:none;">
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">
+        Ketik huruf jawaban (mis. <code>A</code> atau <code>B,D</code>) pada kolom <strong>PG/PGK</strong>, dan ketik angka skor langsung pada kolom <strong>Menjodohkan/Isian/Uraian</strong>.
+      </p>
+      <div class="table-wrap" style="max-height:560px;">
+        <table id="tbl-matrix">
+          <thead id="thead-matrix"></thead>
+          <tbody id="tbody-matrix"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+                        <div id="tab-hasil" class="tab-panel">
+    <div class="print-header">
+      <h2 id="print-title-hasil">LAPORAN HASIL PENILAIAN, PERINGKAT &amp; KETUNTASAN BELAJAR (KKTP)</h2>
+      <p id="print-sub-hasil"></p>
+    </div>
+
+    <h2 class="section-title no-print">
+      <span>Laporan Hasil Nilai, Peringkat (Rank), Rentang &amp; KKTP</span>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <select id="sort-hasil" onchange="soalRenderResultsTab()">
+          <option value="absen">Urutkan: Nomor Absen</option>
+          <option value="rank">Urutkan: Peringkat (Tertinggi)</option>
+          <option value="tidak_tuntas">Filter: Belum Tuntas (&lt; KKTP) Dulu</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="soalPrintTarget('tab-hasil')">🖨️ Cetak Laporan Hasil (Landscape)</button>
+      </div>
+    </h2>
+
+    <div class="stats-grid" id="hasil-stats-grid"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Nama Peserta Didik</th>
+            <th>PG</th>
+            <th>PGK</th>
+            <th>Jodoh</th>
+            <th>Isian</th>
+            <th>Uraian</th>
+            <th>Skor Mentah</th>
+            <th>Nilai Akhir</th>
+            <th>Rank</th>
+            <th>Predikat / Rentang</th>
+            <th>Status KKTP</th>
+            <th>Tindak Lanjut</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-hasil"></tbody>
+        <tfoot id="tfoot-hasil"></tfoot>
+      </table>
+    </div>
+
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-top:14px;">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th colspan="2">Rekapitulasi Ketuntasan (KKTP)</th></tr></thead>
+          <tbody id="tbody-rekap-kktp"></tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th colspan="2">Distribusi Rentang Nilai</th></tr></thead>
+          <tbody id="tbody-rekap-rentang"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="signature-box">
+      <div class="sig-col">
+        <div>Mengetahui,</div>
+        <div>Kepala MI Muhammadiyah 1 Slinga</div>
+        <div class="sig-space"></div>
+        <div class="bold">( ................................................. )</div>
+        <div>NIP. -</div>
+      </div>
+      <div class="sig-col">
+        <div id="sig-tanggal">Slinga, 29 November 2026</div>
+        <div>Wali Kelas 3 / Guru Mata Pelajaran,</div>
+        <div class="sig-space"></div>
+        <div class="bold" style="text-decoration:underline;" id="sig-guru">Alfam Atthamimy, M.Pd.</div>
+        <div id="sig-nip">NIP. -</div>
+      </div>
+    </div>
+  </div>
+                        <div id="tab-analisis" class="tab-panel">
+    <div class="print-header">
+      <h2>ANALISIS BUTIR SOAL &amp; KESESUAIAN KISI-KISI</h2>
+      <p id="print-sub-analisis"></p>
+    </div>
+
+    <h2 class="section-title no-print">
+      <span>Analisis Kualitas Butir Soal (Tingkat Kesukaran, Daya Pembeda &amp; Kisi-Kisi)</span>
+      <button class="btn btn-primary btn-sm" onclick="soalPrintTarget('tab-analisis')">🖨️ Cetak Analisis Soal (Landscape)</button>
+    </h2>
+
+    <div class="stats-grid" id="analisis-stats-grid"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Jenis</th>
+            <th>Nilai Kurikulum Cinta</th>
+            <th>Indikator / Kisi-Kisi</th>
+            <th>Target Kisi</th>
+            <th>Skor Maks</th>
+            <th>Rata-Rata</th>
+            <th>Indeks Kesukaran (P)</th>
+            <th>Kategori Empiris</th>
+            <th>Daya Pembeda (D)</th>
+            <th>Keputusan Soal</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-analisis"></tbody>
+      </table>
+    </div>
+  </div>
                     </div>
                 </div>
             </div>
@@ -3204,6 +3759,9 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 }
             }
             if (tabName === 'itemanalysis') renderItemAnalysisTables();
+            if (tabName === 'soalkktp') {
+                if (typeof window.soalInitOrSync === 'function') window.soalInitOrSync();
+            }
             if (tabName === 'students') renderTeacherStudentsTable();
             if (tabName === 'qrcards') {
                 const recapPicker = document.getElementById('adminMonthlyRecapPicker');
@@ -6039,6 +6597,1106 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             switchLoginMode('student');
             lucide.createIcons();
         });
+    
+        // ==================== INTEGRATED ANALISIS SOAL & KKTP ENGINE ====================
+
+const SOAL_DEFAULT_STUDENTS = [
+  "Abdul Aziz", "Abrizam Arsenio Faeyza", "Aina Agni Talitha Zahran", "Aisyah Nuria Qianzi",
+  "Alfiandra Adittiya", "Altaf Zayn Raffasa", "Alvian Baraqah Priyanto", "Aqila Misha Shafana",
+  "Aulia Makrifatul Khasanah", "Banu Mibras Naufal", "Fatimah Zahra", "Galang Ananta Putra",
+  "Halim Abdul Rozzaq", "Inayah Azmi Latifa", "Khalaf Akhmad Azzayan", "Labib Putra Alvarendra",
+  "Layla Alfiana Zahra", "Meta Choirunnisa", "Mochamad Gavin El Rafif", "Muza Khalif Farzan",
+  "Nashwa Rizqia Putri", "Naura Nadhifa Akmal", "Rafa Putra Nofandra", "Savina Azzahra Aulia",
+  "Sera Nur Adifa Shezan", "Tsuraya Aulia Arsy"
+];
+
+const SOAL_DEFAULT_QUESTIONS = [
+  { type: "PG", key: "A", maxScore: 2, difficulty: "Mudah", kbc: "Cinta Allah & Rasul", indicator: "Menyebutkan arti kalimat tayyibah Subhanallah" },
+  { type: "PG", key: "C", maxScore: 2, difficulty: "Mudah", kbc: "Cinta Allah & Rasul", indicator: "Menentukan waktu yang tepat mengucapkan Masyaallah" },
+  { type: "PG", key: "B", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Ilmu", indicator: "Membedakan penggunaan kalimat Subhanallah dan Masyaallah" },
+  { type: "PG", key: "D", maxScore: 2, difficulty: "Mudah", kbc: "Cinta Allah & Rasul", indicator: "Menyebutkan arti Asmaul Husna Al-Wahhab" },
+  { type: "PG", key: "A", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Sesama", indicator: "Menunjukkan contoh perilaku meneladani sifat Al-Wahhab" },
+  { type: "PG", key: "C", maxScore: 2, difficulty: "Mudah", kbc: "Cinta Allah & Rasul", indicator: "Menjelaskan makna Asmaul Husna Ar-Razzaq" },
+  { type: "PG", key: "B", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Lingkungan", indicator: "Mengidentifikasi bentuk syukur atas rezeki alam sekitar" },
+  { type: "PG", key: "D", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Allah & Rasul", indicator: "Menjelaskan pengertian iman kepada malaikat Allah" },
+  { type: "PG", key: "A", maxScore: 2, difficulty: "Sukar", kbc: "Cinta Diri & Sesama", indicator: "Menganalisis hikmah beriman kepada malaikat Raqib dan Atid" },
+  { type: "PG", key: "C", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Sesama", indicator: "Menunjukkan sikap taat dan patuh kepada kedua orang tua" },
+  { type: "PGK", key: "B,D", maxScore: 4, difficulty: "Sedang", kbc: "Cinta Allah & Rasul", indicator: "Memilih dua pernyataan benar tentang keutamaan kalimat tayyibah" },
+  { type: "PGK", key: "A,C", maxScore: 4, difficulty: "Sedang", kbc: "Cinta Sesama", indicator: "Mengidentifikasi dua contoh sikap santun terhadap teman" },
+  { type: "Menjodohkan", key: "Pasangan Malaikat & Tugas", maxScore: 6, difficulty: "Sedang", kbc: "Cinta Ilmu", indicator: "Menjodohkan nama malaikat dengan tugasnya secara tepat" },
+  { type: "Menjodohkan", key: "Pasangan Asmaul Husna", maxScore: 6, difficulty: "Sedang", kbc: "Cinta Allah & Rasul", indicator: "Menjodohkan lafal Asmaul Husna dengan artinya" },
+  { type: "Isian", key: "Maha Pemberi", maxScore: 5, difficulty: "Mudah", kbc: "Cinta Allah & Rasul", indicator: "Menuliskan arti dari Asmaul Husna Al-Wahhab" },
+  { type: "Isian", key: "Jibril", maxScore: 5, difficulty: "Mudah", kbc: "Cinta Ilmu", indicator: "Menyebutkan nama malaikat penyampai wahyu" },
+  { type: "Isian", key: "Birrul Walidain", maxScore: 5, difficulty: "Sedang", kbc: "Cinta Sesama", indicator: "Menuliskan istilah sikap patuh kepada orang tua" },
+  { type: "Uraian", key: "3 contoh perilaku bersyukur", maxScore: 15, difficulty: "Sedang", kbc: "Cinta Allah & Rasul", indicator: "Menjelaskan cara mensyukuri nikmat kesehatan dan ilmu" },
+  { type: "Uraian", key: "Sikap jujur diawasi malaikat", maxScore: 15, difficulty: "Sukar", kbc: "Cinta Diri & Sesama", indicator: "Menerapkan nilai kejujuran saat ujian sebagai wujud iman" },
+  { type: "Uraian", key: "Contoh kasih sayang di rumah/madrasah", maxScore: 15, difficulty: "Sukar", kbc: "Cinta Sesama", indicator: "Merefleksikan praktik kasih sayang kepada orang tua & teman" }
+];
+
+let soalAppState = {
+  meta: {
+    sekolah: "MI Muhammadiyah 1 Slinga",
+    mapel: "Akidah Akhlak",
+    kelas: "Kelas 3 / Fase B",
+    kurikulum: "Kurikulum Merdeka (Integrasi Kurikulum Berbasis Cinta)",
+    guru: "Alfam Atthamimy, M.Pd.",
+    nip: "-",
+    tanggal: "Slinga, 29 November 2026",
+    kktp: 70
+  },
+  questions: JSON.parse(JSON.stringify(SOAL_DEFAULT_QUESTIONS)),
+  students: SOAL_DEFAULT_STUDENTS.map((name, idx) => ({ id: idx + 1, name, answers: {} })),
+  currentStudentIdx: 0,
+  inputMode: "card"
+};
+
+function soalLoadState() {
+  const saved = localStorage.getItem("mim1_slinga_analisis_v3");
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed.questions && parsed.students) soalAppState = parsed;
+    } catch (e) {}
+  }
+  soalSyncMetaToUI();
+}
+
+function soalSaveState() {
+  soalAppState.meta.sekolah = document.getElementById("meta-sekolah").value;
+  soalAppState.meta.mapel = document.getElementById("meta-mapel").value;
+  soalAppState.meta.kelas = document.getElementById("meta-kelas").value;
+  soalAppState.meta.kurikulum = document.getElementById("meta-kurikulum").value;
+  soalAppState.meta.guru = document.getElementById("meta-guru").value;
+  soalAppState.meta.nip = document.getElementById("meta-nip").value;
+  soalAppState.meta.tanggal = document.getElementById("meta-tanggal").value;
+  soalAppState.meta.kktp = parseFloat(document.getElementById("meta-kktp").value) || 70;
+  localStorage.setItem("mim1_slinga_analisis_v3", JSON.stringify(soalAppState));
+}
+
+function soalSyncMetaToUI() {
+  document.getElementById("meta-sekolah").value = soalAppState.meta.sekolah;
+  document.getElementById("meta-mapel").value = soalAppState.meta.mapel;
+  document.getElementById("meta-kelas").value = soalAppState.meta.kelas;
+  document.getElementById("meta-kurikulum").value = soalAppState.meta.kurikulum;
+  document.getElementById("meta-guru").value = soalAppState.meta.guru;
+  document.getElementById("meta-nip").value = soalAppState.meta.nip;
+  document.getElementById("meta-tanggal").value = soalAppState.meta.tanggal;
+  document.getElementById("meta-kktp").value = soalAppState.meta.kktp;
+}
+
+function soalResetDefaultData() {
+  if (!confirm("Kembalikan daftar soal dan data siswa ke contoh awal?")) return;
+  localStorage.removeItem("mim1_slinga_analisis_v3");
+  soalAppState.questions = JSON.parse(JSON.stringify(SOAL_DEFAULT_QUESTIONS));
+  soalAppState.students = SOAL_DEFAULT_STUDENTS.map((name, idx) => ({ id: idx + 1, name, answers: {} }));
+  document.getElementById("upload-status").textContent = "";
+  document.getElementById("kisi-analysis-summary").innerHTML = "";
+  soalRecalculateAll();
+}
+
+// ==================== SMART KISI-KISI PARSER (DOCX, PDF, XLSX) ====================
+async function soalHandleKisiUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById("upload-status");
+  const summaryEl = document.getElementById("kisi-analysis-summary");
+  statusEl.textContent = `⏳ Membaca dan menganalisis dokumen "${file.name}"...`;
+  summaryEl.innerHTML = "";
+
+  const ext = file.name.split(".").pop().toLowerCase();
+  try {
+    let extractedItems = [];
+    let detectedSubject = null;
+
+    if (ext === "xlsx" || ext === "xls") {
+      const res = await soalParseXlsxKisi(file);
+      extractedItems = res.items;
+      detectedSubject = res.subject;
+    } else if (ext === "docx") {
+      const res = await soalParseDocxKisi(file);
+      extractedItems = res.items;
+      detectedSubject = res.subject;
+    } else if (ext === "pdf") {
+      const res = await soalParsePdfKisi(file);
+      extractedItems = res.items;
+      detectedSubject = res.subject;
+    } else {
+      throw new Error("Format file tidak didukung. Gunakan .xlsx, .docx, atau .pdf.");
+    }
+
+    if (extractedItems.length === 0) {
+      statusEl.innerHTML = `⚠️ Belum ditemukan butir soal terstruktur pada <strong>${soalEscapeHtml(file.name)}</strong>. Pastikan file berisi teks (bukan PDF hasil foto/scan gambar).`;
+      return;
+    }
+
+    if (detectedSubject) {
+      const mapelSel = document.getElementById("meta-mapel");
+      for (let opt of mapelSel.options) {
+        if (opt.value.toLowerCase() === detectedSubject.toLowerCase()) {
+          mapelSel.value = opt.value;
+          break;
+        }
+      }
+    }
+
+    soalAppState.questions = extractedItems.map(item => {
+      const qType = item.type || "PG";
+      let defaultScore = 2;
+      if (qType === "PGK" || qType === "Menjodohkan") defaultScore = 3;
+      else if (qType === "Isian") defaultScore = 3;
+      else if (qType === "Uraian") defaultScore = 6;
+
+      return {
+        type: qType,
+        key: qType === "PG" ? "A" : (qType === "PGK" ? "A,B" : "Pedoman"),
+        maxScore: defaultScore,
+        difficulty: item.difficulty || "Sedang",
+        kbc: item.kbc || "",
+        indicator: item.indicator || ""
+      };
+    });
+
+    const diffCount = { Mudah: 0, Sedang: 0, Sukar: 0 };
+    const typeCount = { PG: 0, PGK: 0, Menjodohkan: 0, Isian: 0, Uraian: 0 };
+    const kbcSet = new Set();
+
+    soalAppState.questions.forEach(q => {
+      if (diffCount[q.difficulty] !== undefined) diffCount[q.difficulty]++;
+      if (typeCount[q.type] !== undefined) typeCount[q.type]++;
+      if (q.kbc) kbcSet.add(q.kbc);
+    });
+
+    const totalEx = soalAppState.questions.length;
+    const pctM = ((diffCount.Mudah / totalEx) * 100).toFixed(0);
+    const pctS = ((diffCount.Sedang / totalEx) * 100).toFixed(0);
+    const pctK = ((diffCount.Sukar / totalEx) * 100).toFixed(0);
+
+    statusEl.innerHTML = `✅ Berhasil mengekstrak <strong>${totalEx} butir soal</strong> dari <em>${soalEscapeHtml(file.name)}</em>${detectedSubject ? ` (Mapel: <strong>${soalEscapeHtml(detectedSubject)}</strong>)` : ''}!`;
+    summaryEl.innerHTML = `
+      <div style="background:#fff; border:1px solid #99f6e4; border-radius:6px; padding:10px; line-height:1.6;">
+        <strong>📊 Hasil Analisis Struktur Kisi-Kisi:</strong><br/>
+        • <strong>Komposisi Bentuk Soal (${totalEx} Butir):</strong> PG: <b>${typeCount.PG}</b> | PGK: <b>${typeCount.PGK}</b> | Menjodohkan: <b>${typeCount.Menjodohkan}</b> | Isian: <b>${typeCount.Isian}</b> | Uraian: <b>${typeCount.Uraian}</b>.<br/>
+        • <strong>Sebaran Tingkat Kesukaran:</strong> Mudah: <b>${diffCount.Mudah}</b> (${pctM}%) | Sedang: <b>${diffCount.Sedang}</b> (${pctS}%) | Sukar: <b>${diffCount.Sukar}</b> (${pctK}%).<br/>
+        • <strong>Muatan Panca Cinta / Karakter Terdeteksi:</strong> ${kbcSet.size > 0 ? Array.from(kbcSet).join(", ") : "Sesuai indikator"}.
+      </div>
+    `;
+
+    soalRecalculateAll();
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = "❌ Gagal membaca file: " + err.message;
+  }
+}
+
+function soalDetectSubjectFromFullText(txt) {
+  const head = txt.slice(0, 900).toLowerCase();
+  if (head.includes("aqidah") || head.includes("akidah")) return "Akidah Akhlak";
+  if (head.includes("qur'an") || head.includes("quran") || head.includes("qurdis") || head.includes("qolqolah") || head.includes("al-fatihah")) return "Al Qur'an Hadis";
+  if (head.includes("fikih") || head.includes("fiqih")) return "Fikih";
+  if (head.includes("ski") || head.includes("kebudayaan islam")) return "SKI";
+  if (head.includes("bahasa arab")) return "Bahasa Arab";
+  if (head.includes("bahasa indonesia")) return "Bahasa Indonesia";
+  if (head.includes("matematika")) return "Matematika";
+  if (head.includes("ipas") || head.includes("alam dan sosial")) return "IPAS";
+  if (head.includes("pancasila")) return "Pendidikan Pancasila";
+  if (head.includes("bahasa inggris")) return "Bahasa Inggris";
+  if (head.includes("bahasa jawa") || head.includes("wayang pandawa")) return "Bahasa Jawa";
+  if (head.includes("kemuhammadiyahan")) return "Kemuhammadiyahan";
+  return null;
+}
+
+function soalNormalizeFormToken(raw) {
+  const s = raw.replace(/\s+/g, "").toUpperCase();
+  if (s === "PG" || s === "PILGAN") return "PG";
+  if (s === "PGK" || s === "PILGANKOMPLEKS" || s === "PILGANKOMPLEK") return "PGK";
+  if (s === "MENJODOHKAN" || s === "JODOHKAN" || s === "MJD" || s === "PAS" || s === "JDH" || s === "JODOH") return "Menjodohkan";
+  if (s === "ISIAN" || s === "IS" || s === "ISIANSINGKAT") return "Isian";
+  if (s === "URAIAN" || s === "URIAN" || s === "UR" || s === "ESSAY") return "Uraian";
+  return null;
+}
+
+function soalMapLevelToDifficulty(raw) {
+  const s = raw.toUpperCase();
+  if (/\bC1\b|\bL1\b|MUDAH/.test(s)) return "Mudah";
+  if (/\bC[23]\b|\bL2\b|SEDANG/.test(s)) return "Sedang";
+  if (/\bC[456]\b|\bL3\b|SUKAR|SULIT|HOTS/.test(s)) return "Sukar";
+  return null;
+}
+
+function soalCleanIndicatorText(txt) {
+  return txt
+    .replace(/\b(C[1-6]|L[1-3])\s*(\((Mengingat|Memahami|Menerapkan|Menganalisis|Mengevaluasi|Mencipta)\))?/gi, "")
+    .replace(/\b(Mengingat|Memahami|Menerapkan|Menganalisis)\s*[\(\)]?/gi, "")
+    .replace(/\b(PGK|PG|Menjodoh\s*kan|Jodohkan|MJD|PAS|Jdh|Isian|Uraian|Urian|UR|IS|Mudah|Sedang|Sulit|Sukar)\b/gi, "")
+    .replace(/\bCinta\s+(Allah(\s+dan\s+Rasul(-?Nya)?)?|Diri(\s+dan\s+Sesama)?|Sesama|Ilmu|Lingkungan|Tanah\s+Air|Keluarga|Bangsa)\b/gi, "")
+    .replace(/\b(Kemandirian|Kolaborasi|Penalaran\s+kritis|Bernalar\s+kritis)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s\.,;:-]+|[\s\.,;:-]+$/g, "")
+    .trim();
+}
+
+function soalExtractKbcLabel(txt) {
+  const m = txt.match(/(Cinta\s+[A-Za-z&\s,-]{3,35})/i);
+  if (m) return m[1].replace(/\s+/g, " ").trim().slice(0, 35);
+  if (/kemandirian/i.test(txt)) return "Kemandirian (8 DPL)";
+  if (/kolaborasi/i.test(txt)) return "Kolaborasi (8 DPL)";
+  if (/kritis/i.test(txt)) return "Bernalar Kritis (8 DPL)";
+  return "";
+}
+
+// 1) DOCX PARSER
+async function soalParseDocxKisi(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  const htmlRes = await mammoth.convertToHtml({ arrayBuffer });
+  const rawRes = await mammoth.extractRawText({ arrayBuffer });
+  const subject = soalDetectSubjectFromFullText(rawRes.value);
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlRes.value, "text/html");
+  const rows = Array.from(doc.querySelectorAll("tr"));
+
+  const itemsMap = new Map();
+  let colMap = null;
+
+  rows.forEach(tr => {
+    const cells = Array.from(tr.querySelectorAll("th, td")).map(td => td.textContent.replace(/\s+/g, " ").trim());
+    if (cells.length < 3) return;
+    const rowJoined = cells.join(" | ");
+
+    const headerTypes = {};
+    cells.forEach((c, idx) => {
+      const norm = soalNormalizeFormToken(c);
+      if (norm) headerTypes[idx] = norm;
+    });
+    if (Object.keys(headerTypes).length >= 3) {
+      colMap = headerTypes;
+      return;
+    }
+
+    if (/indikator\s*soal/i.test(rowJoined) && /nomor\s*soal/i.test(rowJoined)) return;
+
+    if (colMap) {
+      let qNum = null, qType = null;
+      Object.entries(colMap).forEach(([cIdxStr, typeName]) => {
+        const cIdx = parseInt(cIdxStr);
+        if (cells[cIdx] && /^\d{1,2}$/.test(cells[cIdx])) {
+          const n = parseInt(cells[cIdx]);
+          if (n >= 1 && n <= 60) { qNum = n; qType = typeName; }
+        }
+      });
+      if (qNum !== null) {
+        let bestInd = "", diff = "Sedang", kbc = "";
+        cells.forEach((c, idx) => {
+          if (colMap[idx]) return;
+          const d = soalMapLevelToDifficulty(c);
+          if (d && c.length <= 18) diff = d;
+          if (/cinta/i.test(c) && c.length <= 45) kbc = c;
+          if (c.length > bestInd.length && !/^\d{1,2}$/.test(c)) bestInd = c;
+        });
+        itemsMap.set(qNum, { num: qNum, type: qType, difficulty: diff, kbc: kbc || soalExtractKbcLabel(rowJoined), indicator: bestInd });
+        return;
+      }
+    }
+
+    const lastCell = cells[cells.length - 1];
+    const prevCell = cells[cells.length - 2];
+    if (/^\d{1,2}$/.test(lastCell)) {
+      const qNum = parseInt(lastCell);
+      const qType = soalNormalizeFormToken(prevCell) || "PG";
+      if (qNum >= 1 && qNum <= 60) {
+        let indicator = cells.length >= 4 ? cells[cells.length - 4] : "";
+        if (!indicator || indicator.length < 10) {
+          indicator = cells.slice(0, cells.length - 2).sort((a, b) => b.length - a.length)[0] || "";
+        }
+        const levelCell = cells.length >= 3 ? cells[cells.length - 3] : "";
+        const kbcCell = cells.length >= 5 ? cells[cells.length - 5] : "";
+        itemsMap.set(qNum, {
+          num: qNum,
+          type: qType,
+          difficulty: soalMapLevelToDifficulty(levelCell) || soalMapLevelToDifficulty(rowJoined) || "Sedang",
+          kbc: soalExtractKbcLabel(kbcCell) || soalExtractKbcLabel(rowJoined),
+          indicator: indicator
+        });
+      }
+    }
+  });
+
+  return { subject, items: Array.from(itemsMap.values()).sort((a, b) => a.num - b.num) };
+}
+
+// 2) PDF PARSER
+async function soalParsePdfKisi(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  if (!window.pdfjsLib) throw new Error("Pustaka PDF.js belum termuat.");
+
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true });
+  const pdf = await loadingTask.promise;
+
+  let fullText = "";
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    const items = content.items.slice().sort((a, b) => {
+      const dy = Math.abs(b.transform[5] - a.transform[5]);
+      if (dy > 4) return b.transform[5] - a.transform[5];
+      return a.transform[4] - b.transform[4];
+    });
+    fullText += items.map(it => it.str).join(" ") + "\n";
+  }
+
+  const subject = soalDetectSubjectFromFullText(fullText);
+
+  const normText = fullText
+    .replace(/Menjodoh\s+kan/gi, "Menjodohkan")
+    .replace(/Menerapkan\s*\(\)/gi, "(Menerapkan)")
+    .replace(/Menganalisis\s*\(/gi, "(Menganalisis)")
+    .replace(/RasulNya-/gi, "Rasul-Nya")
+    .replace(/\s+/g, " ");
+
+  const itemsMap = new Map();
+
+  const levelToken = "(?:C[1-6](?:\\s*\\([A-Za-z]+\\))?|Mudah|Sedang|Sulit|Sukar)";
+  const formToken = "(?:PGK|PG|Menjodohkan|Jodohkan|MJD|PAS|Jdh|Isian|Uraian|Urian|UR|IS)";
+  const blockRegex = new RegExp(
+    `((?:${levelToken}\\s*){1,5})\\s+((?:${formToken}\\s*){1,5})\\s+((?:\\b\\d{1,2}\\b\\s*){1,5})`,
+    "gi"
+  );
+
+  const blocks = [...normText.matchAll(blockRegex)];
+  if (blocks.length >= 3) {
+    blocks.forEach((b, bIdx) => {
+      const levels = [...b[1].matchAll(new RegExp(levelToken, "gi"))].map(m => m[0]);
+      const forms = [...b[2].matchAll(new RegExp(formToken, "gi"))].map(m => m[0]);
+      const nums = [...b[3].matchAll(/\b(\d{1,2})\b/g)].map(m => parseInt(m[1])).filter(n => n >= 1 && n <= 60);
+
+      const prevEnd = bIdx > 0 ? blocks[bIdx - 1].index + blocks[bIdx - 1][0].length : Math.max(0, b.index - 450);
+      const rawWindow = normText.slice(Math.max(prevEnd, b.index - 450), b.index);
+
+      const indSentences = [...rawWindow.matchAll(/((?:Disajikan|Murid\s+dapat|Peserta\s+didik\s+dapat|Peserta\s+didlik\s+dapat|Siswa\s+dapat|Dapat\s+menyebutkan|Jelaskan)[^.]{10,220}\.?)/gi)]
+        .map(m => soalCleanIndicatorText(m[1]));
+
+      const count = Math.min(forms.length, nums.length);
+      for (let i = 0; i < count; i++) {
+        const qNum = nums[i];
+        const qType = soalNormalizeFormToken(forms[i]) || "PG";
+        const diff = soalMapLevelToDifficulty(levels[i] || levels[0] || "") || "Sedang";
+        const ind = indSentences[i] || indSentences[0] || soalCleanIndicatorText(rawWindow.slice(-180)) || `Indikator soal nomor ${qNum}`;
+
+        if (!itemsMap.has(qNum)) {
+          itemsMap.set(qNum, {
+            num: qNum,
+            type: qType,
+            difficulty: diff,
+            kbc: soalExtractKbcLabel(rawWindow),
+            indicator: ind
+          });
+        }
+      }
+    });
+  }
+
+  if (itemsMap.size < 5) {
+    const mathMatches = [...normText.matchAll(/\b(L[1-3])\s+(\d{1,2})\b/g)];
+    if (mathMatches.length >= 5) {
+      mathMatches.forEach((m, idx) => {
+        const qNum = parseInt(m[2]);
+        if (qNum < 1 || qNum > 60) return;
+        const diff = soalMapLevelToDifficulty(m[1]) || "Sedang";
+        let qType = "PG";
+        if (qNum >= 16 && qNum <= 20) qType = "PGK";
+        else if (qNum >= 21 && qNum <= 25) qType = "Menjodohkan";
+        else if (qNum >= 26 && qNum <= 30) qType = "Isian";
+        else if (qNum >= 31) qType = "Uraian";
+
+        const prevEnd = idx > 0 ? mathMatches[idx - 1].index + mathMatches[idx - 1][0].length : Math.max(0, m.index - 320);
+        const rawWindow = normText.slice(Math.max(prevEnd, m.index - 320), m.index);
+        const indMatch = rawWindow.match(/((?:Disajikan|Murid\s+dapat|Peserta\s+didik\s+dapat)[^.]{12,240})/i);
+        const ind = indMatch ? soalCleanIndicatorText(indMatch[1]) : soalCleanIndicatorText(rawWindow.slice(-180));
+
+        if (!itemsMap.has(qNum)) {
+          itemsMap.set(qNum, {
+            num: qNum,
+            type: qType,
+            difficulty: diff,
+            kbc: soalExtractKbcLabel(rawWindow),
+            indicator: ind || `Indikator soal nomor ${qNum}`
+          });
+        }
+      });
+    }
+  }
+
+  return { subject, items: Array.from(itemsMap.values()).sort((a, b) => a.num - b.num) };
+}
+
+// 3) XLSX PARSER
+async function soalParseXlsxKisi(file) {
+  const data = await file.arrayBuffer();
+  const workbook = XLSX.read(data, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+
+  const fullStr = rows.map(r => r.join(" ")).join("\n");
+  const subject = soalDetectSubjectFromFullText(fullStr);
+  const itemsMap = new Map();
+
+  rows.forEach(row => {
+    const cells = row.map(c => String(c).trim());
+    const joined = cells.join(" | ");
+    let qNum = null, qType = null, longestText = "";
+
+    cells.forEach(s => {
+      if (/^\d{1,2}$/.test(s)) {
+        const n = parseInt(s);
+        if (n >= 1 && n <= 60 && qNum === null) qNum = n;
+      } else {
+        const t = soalNormalizeFormToken(s);
+        if (t && !qType) qType = t;
+        else if (s.length > longestText.length && !/^(mudah|sedang|sukar|sulit|c[1-6]|l[1-3])$/i.test(s)) {
+          longestText = s;
+        }
+      }
+    });
+
+    if (qNum !== null && longestText.length >= 8 && !itemsMap.has(qNum)) {
+      itemsMap.set(qNum, {
+        num: qNum,
+        type: qType || "PG",
+        difficulty: soalMapLevelToDifficulty(joined) || "Sedang",
+        kbc: soalExtractKbcLabel(joined),
+        indicator: longestText
+      });
+    }
+  });
+
+  return { subject, items: Array.from(itemsMap.values()).sort((a, b) => a.num - b.num) };
+}
+
+// ==================== SCORING ENGINE ====================
+function soalComputeItemScore(q, rawAns) {
+  if (rawAns === undefined || rawAns === null || String(rawAns).trim() === "") return 0;
+  const maxS = parseFloat(q.maxScore) || 0;
+  if (maxS <= 0) return 0;
+
+  if (q.type === "PG") {
+    const k = String(q.key || "").trim().toUpperCase();
+    const a = String(rawAns).trim().toUpperCase();
+    return (k !== "" && a === k) ? maxS : 0;
+  }
+
+  if (q.type === "PGK") {
+    const keys = String(q.key || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
+    const ans = [...new Set(String(rawAns).toUpperCase().split(",").map(s => s.trim()).filter(Boolean))];
+    if (keys.length === 0 || ans.length === 0) return 0;
+
+    let matches = 0;
+    ans.forEach(opt => { if (keys.includes(opt)) matches++; });
+    const excess = Math.max(0, ans.length - keys.length);
+    const netMatches = Math.max(0, matches - excess);
+    return (netMatches / keys.length) * maxS;
+  }
+
+  const num = parseFloat(rawAns);
+  if (isNaN(num)) return 0;
+  return Math.min(maxS, Math.max(0, num));
+}
+
+function soalComputeAllStudents() {
+  const totalMax = soalAppState.questions.reduce((acc, q) => acc + (parseFloat(q.maxScore) || 0), 0);
+  const kktp = parseFloat(soalAppState.meta.kktp) || 70;
+
+  const computed = soalAppState.students.map((st, sIdx) => {
+    let byType = { PG: 0, PGK: 0, Menjodohkan: 0, Isian: 0, Uraian: 0 };
+    let itemScores = [];
+    let rawTotal = 0;
+
+    soalAppState.questions.forEach((q, qIdx) => {
+      const sc = soalComputeItemScore(q, st.answers[qIdx]);
+      itemScores.push(sc);
+      rawTotal += sc;
+      if (byType[q.type] !== undefined) byType[q.type] += sc;
+    });
+
+    const finalScore = totalMax > 0 ? (rawTotal / totalMax) * 100 : 0;
+    let predikat = "D (Perlu Bimbingan)";
+    if (finalScore >= 90) predikat = "A (Sangat Baik)";
+    else if (finalScore >= 80) predikat = "B (Baik)";
+    else if (finalScore >= kktp) predikat = "C (Cukup)";
+
+    const status = finalScore >= kktp ? "TUNTAS" : "TIDAK TUNTAS";
+    const tindak = finalScore >= 90 ? "Pengayaan" : (finalScore >= kktp ? "Lanjut Materi" : "Remedial");
+
+    return { absen: sIdx + 1, name: st.name, byType, itemScores, rawTotal, finalScore, predikat, status, tindak, rank: 1 };
+  });
+
+  const sortedScores = [...computed].map(c => c.finalScore).sort((a, b) => b - a);
+  computed.forEach(c => { c.rank = sortedScores.indexOf(c.finalScore) + 1; });
+
+  return { computed, totalMax, kktp };
+}
+
+// ==================== TAB 1: RENDER QUESTIONS ====================
+function soalRenderQuestionsTable() {
+  const tbody = document.getElementById("tbody-questions");
+  tbody.innerHTML = "";
+  const totalMax = soalAppState.questions.reduce((acc, q) => acc + (parseFloat(q.maxScore) || 0), 0);
+  let counts = { PG: 0, PGK: 0, Menjodohkan: 0, Isian: 0, Uraian: 0 };
+
+  soalAppState.questions.forEach((q, idx) => {
+    if (counts[q.type] !== undefined) counts[q.type]++;
+    const weight = totalMax > 0 ? ((parseFloat(q.maxScore) || 0) / totalMax) * 100 : 0;
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="center bold">${idx + 1}</td>
+      <td>
+        <select onchange="soalUpdateQuestion(${idx}, 'type', this.value)">
+          <option value="PG" ${q.type === 'PG' ? 'selected' : ''}>PG</option>
+          <option value="PGK" ${q.type === 'PGK' ? 'selected' : ''}>PGK</option>
+          <option value="Menjodohkan" ${q.type === 'Menjodohkan' ? 'selected' : ''}>Menjodohkan</option>
+          <option value="Isian" ${q.type === 'Isian' ? 'selected' : ''}>Isian</option>
+          <option value="Uraian" ${q.type === 'Uraian' ? 'selected' : ''}>Uraian</option>
+        </select>
+      </td>
+      <td>
+        <input type="text" value="${soalEscapeHtml(q.key)}" placeholder="${q.type === 'PG' ? 'A' : (q.type === 'PGK' ? 'B,D' : 'Pedoman...')}"
+               onchange="soalUpdateQuestion(${idx}, 'key', this.value)" />
+      </td>
+      <td>
+        <input type="number" min="0" step="0.5" value="${q.maxScore}" class="center"
+               onchange="soalUpdateQuestion(${idx}, 'maxScore', parseFloat(this.value)||0)" />
+      </td>
+      <td class="center">${weight.toFixed(1)}%</td>
+      <td>
+        <select onchange="soalUpdateQuestion(${idx}, 'difficulty', this.value)">
+          <option value="Mudah" ${q.difficulty === 'Mudah' ? 'selected' : ''}>Mudah</option>
+          <option value="Sedang" ${q.difficulty === 'Sedang' ? 'selected' : ''}>Sedang</option>
+          <option value="Sukar" ${q.difficulty === 'Sukar' ? 'selected' : ''}>Sukar</option>
+        </select>
+      </td>
+      <td>
+        <input type="text" value="${soalEscapeHtml(q.kbc || '')}" placeholder="Cinta Allah / Sesama..."
+               onchange="soalUpdateQuestion(${idx}, 'kbc', this.value)" />
+      </td>
+      <td>
+        <input type="text" value="${soalEscapeHtml(q.indicator || '')}" placeholder="Indikator / Tujuan Pembelajaran..."
+               onchange="soalUpdateQuestion(${idx}, 'indicator', this.value)" />
+      </td>
+      <td class="center">
+        <button class="btn btn-danger btn-sm" onclick="soalRemoveQuestion(${idx})" title="Hapus soal">✕</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("total-max-score").textContent = totalMax;
+  document.getElementById("summary-q-types").textContent =
+    `Total ${soalAppState.questions.length} Soal Aktif (PG: ${counts.PG} | PGK: ${counts.PGK} | Jodoh: ${counts.Menjodohkan} | Isian: ${counts.Isian} | Uraian: ${counts.Uraian})`;
+}
+
+function soalUpdateQuestion(idx, field, val) {
+  soalAppState.questions[idx][field] = val;
+  soalRecalculateAll();
+}
+
+function soalAddQuestionRow() {
+  soalAppState.questions.push({ type: "PG", key: "A", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Ilmu", indicator: "" });
+  soalRecalculateAll();
+}
+
+function soalRemoveQuestion(idx) {
+  if (soalAppState.questions.length <= 1) return alert("Minimal harus ada 1 soal.");
+  soalAppState.questions.splice(idx, 1);
+  soalAppState.students.forEach(st => {
+    const newAns = {};
+    Object.keys(st.answers).forEach(k => {
+      const ki = parseInt(k);
+      if (ki < idx) newAns[ki] = st.answers[ki];
+      else if (ki > idx) newAns[ki - 1] = st.answers[ki];
+    });
+    st.answers = newAns;
+  });
+  soalRecalculateAll();
+}
+
+function soalSetQuestionCountPrompt() {
+  const n = parseInt(prompt("Masukkan jumlah total soal yang diinginkan (mis. 20, 25, 30, 35):", soalAppState.questions.length));
+  if (isNaN(n) || n < 1 || n > 100) return;
+  while (soalAppState.questions.length < n) {
+    soalAppState.questions.push({ type: "PG", key: "A", maxScore: 2, difficulty: "Sedang", kbc: "", indicator: "" });
+  }
+  if (soalAppState.questions.length > n) soalAppState.questions.length = n;
+  soalRecalculateAll();
+}
+
+// ==================== TAB 2: STUDENT INPUT ====================
+function soalToggleInputMode(mode) {
+  soalAppState.inputMode = mode;
+  document.getElementById("input-card-view").style.display = mode === "card" ? "block" : "none";
+  document.getElementById("input-table-view").style.display = mode === "table" ? "block" : "none";
+  document.getElementById("btn-mode-card").className = mode === "card" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+  document.getElementById("btn-mode-table").className = mode === "table" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+  if (mode === "card") soalRenderStudentCard();
+  else soalRenderMatrixTable();
+}
+
+function soalPopulateStudentDropdown() {
+  const sel = document.getElementById("select-student-card");
+  sel.innerHTML = "";
+  soalAppState.students.forEach((st, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx;
+    opt.textContent = `${idx + 1}. ${st.name}`;
+    if (idx === soalAppState.currentStudentIdx) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function soalPrevStudent() {
+  if (soalAppState.currentStudentIdx > 0) {
+    soalAppState.currentStudentIdx--;
+    soalPopulateStudentDropdown();
+    soalRenderStudentCard();
+  }
+}
+
+function soalNextStudent() {
+  if (soalAppState.currentStudentIdx < soalAppState.students.length - 1) {
+    soalAppState.currentStudentIdx++;
+    soalPopulateStudentDropdown();
+    soalRenderStudentCard();
+  }
+}
+
+function soalRenderStudentCard() {
+  const sel = document.getElementById("select-student-card");
+  if (sel.value !== "") soalAppState.currentStudentIdx = parseInt(sel.value);
+  const st = soalAppState.students[soalAppState.currentStudentIdx];
+  if (!st) return;
+
+  const container = document.getElementById("card-questions-container");
+  container.innerHTML = "";
+
+  soalAppState.questions.forEach((q, qIdx) => {
+    const curAns = st.answers[qIdx] !== undefined ? String(st.answers[qIdx]) : "";
+    const itemScore = soalComputeItemScore(q, curAns);
+
+    const card = document.createElement("div");
+    card.className = "quick-item-card";
+
+    let controlHtml = "";
+    if (q.type === "PG") {
+      const opts = ["A", "B", "C", "D"];
+      controlHtml = `<div class="opt-btn-group">` + opts.map(o =>
+        `<button type="button" class="opt-btn ${curAns.toUpperCase() === o ? 'selected' : ''}"
+                 onclick="soalSetStudentPg(${qIdx}, '${o}')">${o}</button>`
+      ).join("") + `</div>`;
+    } else if (q.type === "PGK") {
+      const opts = ["A", "B", "C", "D", "E"];
+      const selectedArr = curAns.toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
+      controlHtml = `<div class="opt-btn-group">` + opts.map(o =>
+        `<button type="button" class="opt-btn ${selectedArr.includes(o) ? 'selected' : ''}"
+                 onclick="soalToggleStudentPgk(${qIdx}, '${o}')">${o}</button>`
+      ).join("") + `</div>`;
+    } else {
+      controlHtml = `
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:0.78rem; color:var(--muted);">Skor (0–${q.maxScore}):</span>
+          <input type="number" min="0" max="${q.maxScore}" step="0.5" value="${curAns}"
+                 style="width:80px; text-align:center; font-weight:700; font-size:0.95rem;"
+                 onchange="soalSetStudentManualScore(${qIdx}, this.value)" />
+        </div>
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="quick-item-info">
+        <div class="q-head">Soal ${qIdx + 1} • <span class="badge badge-info">${q.type}</span> (Kunci: ${soalEscapeHtml(q.key)})</div>
+        <div class="q-desc">${soalEscapeHtml(q.indicator || '-')}</div>
+      </div>
+      <div>${controlHtml}</div>
+      <div style="min-width:75px; text-align:right; font-weight:700; color:var(--primary);">
+        +${itemScore.toFixed(1)} / ${q.maxScore}
+      </div>
+    `;
+    container.appendChild(card);
+  });
+
+  soalUpdateCardLiveScore();
+}
+
+function soalSetStudentPg(qIdx, opt) {
+  const st = soalAppState.students[soalAppState.currentStudentIdx];
+  st.answers[qIdx] = (st.answers[qIdx] === opt) ? "" : opt;
+  soalRecalculateAll();
+}
+
+function soalToggleStudentPgk(qIdx, opt) {
+  const st = soalAppState.students[soalAppState.currentStudentIdx];
+  let arr = String(st.answers[qIdx] || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
+  if (arr.includes(opt)) arr = arr.filter(x => x !== opt);
+  else arr.push(opt);
+  st.answers[qIdx] = arr.join(",");
+  soalRecalculateAll();
+}
+
+function soalSetStudentManualScore(qIdx, val) {
+  const st = soalAppState.students[soalAppState.currentStudentIdx];
+  st.answers[qIdx] = val;
+  soalRecalculateAll();
+}
+
+function soalUpdateCardLiveScore() {
+  const { computed } = soalComputeAllStudents();
+  const cur = computed[soalAppState.currentStudentIdx];
+  if (cur) document.getElementById("card-live-score").textContent = `${cur.finalScore.toFixed(2)} (${cur.status})`;
+}
+
+function soalRenderMatrixTable() {
+  const thead = document.getElementById("thead-matrix");
+  const tbody = document.getElementById("tbody-matrix");
+
+  let hHtml = `<tr><th style="width:40px;">No</th><th style="min-width:190px;">Nama Peserta Didik</th>`;
+  soalAppState.questions.forEach((q, idx) => {
+    hHtml += `<th style="min-width:62px;">S-${idx + 1}<br/><span style="font-size:0.68rem; font-weight:400;">${q.type} (${q.maxScore})</span></th>`;
+  });
+  hHtml += `<th>Nilai</th></tr>`;
+  thead.innerHTML = hHtml;
+
+  const { computed } = soalComputeAllStudents();
+  tbody.innerHTML = "";
+
+  soalAppState.students.forEach((st, sIdx) => {
+    const tr = document.createElement("tr");
+    let rowHtml = `
+      <td class="center bold">${sIdx + 1}</td>
+      <td><input type="text" value="${soalEscapeHtml(st.name)}" onchange="soalUpdateStudentName(${sIdx}, this.value)" /></td>
+    `;
+    soalAppState.questions.forEach((q, qIdx) => {
+      const val = st.answers[qIdx] !== undefined ? st.answers[qIdx] : "";
+      const isManual = (q.type !== "PG" && q.type !== "PGK");
+      rowHtml += `
+        <td>
+          <input type="${isManual ? 'number' : 'text'}"
+                 ${isManual ? `min="0" max="${q.maxScore}" step="0.5"` : ''}
+                 value="${soalEscapeHtml(String(val))}"
+                 class="center"
+                 onchange="soalUpdateMatrixAns(${sIdx}, ${qIdx}, this.value)" />
+        </td>
+      `;
+    });
+    rowHtml += `<td class="center bold" style="color:var(--primary);">${computed[sIdx].finalScore.toFixed(1)}</td>`;
+    tr.innerHTML = rowHtml;
+    tbody.appendChild(tr);
+  });
+}
+
+function soalUpdateStudentName(sIdx, val) {
+  soalAppState.students[sIdx].name = val;
+  soalPopulateStudentDropdown();
+  soalSaveState();
+}
+
+function soalUpdateMatrixAns(sIdx, qIdx, val) {
+  soalAppState.students[sIdx].answers[qIdx] = val;
+  soalRecalculateAll();
+}
+
+function soalAddStudentRow() {
+  soalAppState.students.push({ id: soalAppState.students.length + 1, name: `Siswa Baru ${soalAppState.students.length + 1}`, answers: {} });
+  soalPopulateStudentDropdown();
+  soalRecalculateAll();
+}
+
+// ==================== TAB 3: LAPORAN HASIL ====================
+function soalRenderResultsTab() {
+  const { computed, kktp } = soalComputeAllStudents();
+  const sortMode = document.getElementById("sort-hasil").value;
+
+  let displayList = [...computed];
+  if (sortMode === "rank") displayList.sort((a, b) => a.rank - b.rank || a.absen - b.absen);
+  else if (sortMode === "tidak_tuntas") displayList.sort((a, b) => (a.status === b.status ? a.absen - b.absen : (a.status === "TIDAK TUNTAS" ? -1 : 1)));
+
+  const n = computed.length;
+  const scores = computed.map(c => c.finalScore);
+  const avg = n > 0 ? scores.reduce((a, b) => a + b, 0) / n : 0;
+  const maxV = n > 0 ? Math.max(...scores) : 0;
+  const minV = n > 0 ? Math.min(...scores) : 0;
+  const tuntasCount = computed.filter(c => c.status === "TUNTAS").length;
+  const tidakCount = n - tuntasCount;
+  const pctTuntas = n > 0 ? (tuntasCount / n) * 100 : 0;
+
+  document.getElementById("hasil-stats-grid").innerHTML = `
+    <div class="stat-card"><div class="stat-lbl">Rata-Rata Kelas</div><div class="stat-val">${avg.toFixed(2)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Nilai Tertinggi</div><div class="stat-val">${maxV.toFixed(2)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Nilai Terendah</div><div class="stat-val">${minV.toFixed(2)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Tuntas (&ge; ${kktp})</div><div class="stat-val">${tuntasCount} / ${n} (${pctTuntas.toFixed(1)}%)</div></div>
+  `;
+
+  const tbody = document.getElementById("tbody-hasil");
+  tbody.innerHTML = "";
+  displayList.forEach(row => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="center">${row.absen}</td>
+      <td class="bold">${soalEscapeHtml(row.name)}</td>
+      <td class="center">${row.byType.PG.toFixed(1)}</td>
+      <td class="center">${row.byType.PGK.toFixed(1)}</td>
+      <td class="center">${row.byType.Menjodohkan.toFixed(1)}</td>
+      <td class="center">${row.byType.Isian.toFixed(1)}</td>
+      <td class="center">${row.byType.Uraian.toFixed(1)}</td>
+      <td class="center">${row.rawTotal.toFixed(1)}</td>
+      <td class="center bold">${row.finalScore.toFixed(2)}</td>
+      <td class="center bold">${row.rank}</td>
+      <td class="center">${row.predikat}</td>
+      <td class="center"><span class="badge ${row.status === 'TUNTAS' ? 'badge-tuntas' : 'badge-tidak'}">${row.status}</span></td>
+      <td class="center">${row.tindak}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("tfoot-hasil").innerHTML = `
+    <tr style="background:#e6f4f1; font-weight:700;">
+      <td colspan="8" class="right">RATA-RATA NILAI AKHIR KELAS:</td>
+      <td class="center">${avg.toFixed(2)}</td>
+      <td colspan="4">Ketuntasan Klasikal: ${pctTuntas.toFixed(1)}% (KKTP &ge; ${kktp})</td>
+    </tr>
+  `;
+
+  document.getElementById("tbody-rekap-kktp").innerHTML = `
+    <tr><td>Jumlah Peserta Didik</td><td class="center bold">${n} Siswa</td></tr>
+    <tr><td>Jumlah Tuntas (&ge; ${kktp})</td><td class="center bold" style="color:var(--success-text);">${tuntasCount} Siswa</td></tr>
+    <tr><td>Jumlah Tidak Tuntas (&lt; ${kktp})</td><td class="center bold" style="color:var(--danger-text);">${tidakCount} Siswa</td></tr>
+    <tr><td>Persentase Ketuntasan Klasikal</td><td class="center bold">${pctTuntas.toFixed(1)}%</td></tr>
+  `;
+
+  const rA = computed.filter(c => c.finalScore >= 90).length;
+  const rB = computed.filter(c => c.finalScore >= 80 && c.finalScore < 90).length;
+  const rC = computed.filter(c => c.finalScore >= kktp && c.finalScore < 80).length;
+  const rD = computed.filter(c => c.finalScore < kktp).length;
+
+  document.getElementById("tbody-rekap-rentang").innerHTML = `
+    <tr><td>90 – 100 (Sangat Baik / A)</td><td class="center bold">${rA} Siswa</td></tr>
+    <tr><td>80 – 89 (Baik / B)</td><td class="center bold">${rB} Siswa</td></tr>
+    <tr><td>${kktp} – 79 (Cukup / C)</td><td class="center bold">${rC} Siswa</td></tr>
+    <tr><td>&lt; ${kktp} (Perlu Bimbingan / D)</td><td class="center bold">${rD} Siswa</td></tr>
+  `;
+
+  document.getElementById("print-sub-hasil").textContent =
+    `${soalAppState.meta.sekolah} • Mata Pelajaran: ${soalAppState.meta.mapel} • ${soalAppState.meta.kelas} • ${soalAppState.meta.kurikulum}`;
+  document.getElementById("sig-tanggal").textContent = soalAppState.meta.tanggal;
+  document.getElementById("sig-guru").textContent = soalAppState.meta.guru;
+  document.getElementById("sig-nip").textContent = `NIP. ${soalAppState.meta.nip}`;
+}
+
+// ==================== TAB 4: ANALISIS BUTIR SOAL ====================
+function soalPearsonCorrelation(x, y) {
+  const n = x.length;
+  if (n < 2) return 0;
+  const meanX = x.reduce((a, b) => a + b, 0) / n;
+  const meanY = y.reduce((a, b) => a + b, 0) / n;
+  let num = 0, denX = 0, denY = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = x[i] - meanX;
+    const dy = y[i] - meanY;
+    num += dx * dy;
+    denX += dx * dx;
+    denY += dy * dy;
+  }
+  const den = Math.sqrt(denX * denY);
+  return den === 0 ? 0 : num / den;
+}
+
+function soalRenderAnalisisTab() {
+  const { computed } = soalComputeAllStudents();
+  const totalScores = computed.map(c => c.rawTotal);
+  const tbody = document.getElementById("tbody-analisis");
+  tbody.innerHTML = "";
+
+  let easyC = 0, medC = 0, hardC = 0, acceptedC = 0, reviseC = 0, rejectC = 0;
+
+  soalAppState.questions.forEach((q, qIdx) => {
+    const itemScores = computed.map(c => c.itemScores[qIdx]);
+    const avgItem = itemScores.length > 0 ? itemScores.reduce((a, b) => a + b, 0) / itemScores.length : 0;
+    const maxS = parseFloat(q.maxScore) || 1;
+    const pIdx = avgItem / maxS;
+
+    let empCat = "Sedang";
+    if (pIdx > 0.70) { empCat = "Mudah"; easyC++; }
+    else if (pIdx < 0.30) { empCat = "Sukar"; hardC++; }
+    else { empCat = "Sedang"; medC++; }
+
+    const dIdx = soalPearsonCorrelation(itemScores, totalScores);
+    let decision = "Ditolak / Ganti";
+    let badgeCls = "badge-tidak";
+    if (dIdx >= 0.30) { decision = "Diterima (Bank Soal)"; badgeCls = "badge-tuntas"; acceptedC++; }
+    else if (dIdx >= 0.20) { decision = "Direvisi"; badgeCls = "badge-warn"; reviseC++; }
+    else { rejectC++; }
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="center bold">${qIdx + 1}</td>
+      <td class="center">${q.type}</td>
+      <td>${soalEscapeHtml(q.kbc || '-')}</td>
+      <td>${soalEscapeHtml(q.indicator || '-')}</td>
+      <td class="center">${q.difficulty}</td>
+      <td class="center">${maxS}</td>
+      <td class="center">${avgItem.toFixed(2)}</td>
+      <td class="center bold">${pIdx.toFixed(2)}</td>
+      <td class="center">${empCat}</td>
+      <td class="center bold">${dIdx.toFixed(2)}</td>
+      <td class="center"><span class="badge ${badgeCls}">${decision}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("analisis-stats-grid").innerHTML = `
+    <div class="stat-card"><div class="stat-lbl">Kesukaran Empiris</div><div class="stat-val" style="font-size:1rem;">Mudah: ${easyC} | Sedang: ${medC} | Sukar: ${hardC}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Soal Layak (D &ge; 0,30)</div><div class="stat-val">${acceptedC} Butir</div></div>
+    <div class="stat-card"><div class="stat-lbl">Perlu Revisi</div><div class="stat-val">${reviseC} Butir</div></div>
+    <div class="stat-card"><div class="stat-lbl">Ditolak / Ganti</div><div class="stat-val">${rejectC} Butir</div></div>
+  `;
+
+  document.getElementById("print-sub-analisis").textContent =
+    `${soalAppState.meta.sekolah} • Mata Pelajaran: ${soalAppState.meta.mapel} • ${soalAppState.meta.kelas}`;
+}
+
+// ==================== EXPORT TO EXCEL (.XLSX) ====================
+function soalExportToExcel() {
+  if (!window.XLSX) return alert("Pustaka Excel belum termuat. Pastikan koneksi internet aktif saat pertama kali membuka.");
+  const { computed, kktp } = soalComputeAllStudents();
+  const wb = XLSX.utils.book_new();
+
+  const ws1Data = [
+    ["LAPORAN ANALISIS BUTIR SOAL & KETUNTASAN BELAJAR (KKTP)"],
+    ["Madrasah", soalAppState.meta.sekolah, "Wali Kelas / Guru", soalAppState.meta.guru],
+    ["Mata Pelajaran", soalAppState.meta.mapel, "NIP", soalAppState.meta.nip],
+    ["Kelas / Fase", soalAppState.meta.kelas, "Tanggal", soalAppState.meta.tanggal],
+    ["Kurikulum", soalAppState.meta.kurikulum, "Batas KKTP", kktp],
+    [],
+    ["No Soal", "Jenis Soal", "Kunci / Pedoman", "Skor Maks", "Kesukaran Kisi", "Nilai Kurikulum Cinta", "Indikator / Kisi-Kisi"]
+  ];
+  soalAppState.questions.forEach((q, idx) => {
+    ws1Data.push([idx + 1, q.type, q.key, q.maxScore, q.difficulty, q.kbc, q.indicator]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws1Data), "1_Identitas_&_Kisi");
+
+  const ws2Data = [
+    ["No", "Nama Peserta Didik", "Skor PG", "Skor PGK", "Skor Menjodohkan", "Skor Isian", "Skor Uraian", "Skor Mentah", "Nilai Akhir", "Rank", "Predikat", "Status KKTP", "Tindak Lanjut"]
+  ];
+  computed.forEach(r => {
+    ws2Data.push([
+      r.absen, r.name, r.byType.PG, r.byType.PGK, r.byType.Menjodohkan,
+      r.byType.Isian, r.byType.Uraian, r.rawTotal, Number(r.finalScore.toFixed(2)),
+      r.rank, r.predikat, r.status, r.tindak
+    ]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws2Data), "2_Hasil_Rank_KKTP");
+
+  const safeMapel = soalAppState.meta.mapel.replace(/[^a-zA-Z0-9]/g, "_");
+  XLSX.writeFile(wb, `Hasil_Analisis_${safeMapel}_MIM1_Slinga.xlsx`);
+}
+
+function soalSwitchTab(tabId, btn) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  btn.classList.add("active");
+
+  if (tabId === "tab-input") {
+    soalPopulateStudentDropdown();
+    if (soalAppState.inputMode === "card") soalRenderStudentCard();
+    else soalRenderMatrixTable();
+  } else if (tabId === "tab-hasil") soalRenderResultsTab();
+  else if (tabId === "tab-analisis") soalRenderAnalisisTab();
+}
+
+function soalPrintTarget(panelId) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("print-target"));
+  document.getElementById(panelId).classList.add("print-target");
+  window.print();
+}
+
+function soalPrintActiveReport() {
+  const activePanel = document.querySelector(".tab-panel.active");
+  if (activePanel && (activePanel.id === "tab-hasil" || activePanel.id === "tab-analisis")) soalPrintTarget(activePanel.id);
+  else { soalRenderResultsTab(); soalPrintTarget("tab-hasil"); }
+}
+
+function soalRecalculateAll() {
+  soalSaveState();
+  soalRenderQuestionsTable();
+  if (soalAppState.inputMode === "card") soalRenderStudentCard();
+  else soalRenderMatrixTable();
+  soalRenderResultsTab();
+  soalRenderAnalisisTab();
+}
+
+function soalEscapeHtml(str) {
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+soalLoadState();
+soalPopulateStudentDropdown();
+soalRecalculateAll();
+
+
+        let soalIsInitialized = false;
+        function soalInitOrSync() {
+            const suite = document.getElementById('soalAnalysisSuite');
+            if (!suite) return;
+            if (!soalIsInitialized) {
+                if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+                }
+                soalLoadState();
+                // Sinkronkan nama siswa dari appState utama jika masih default
+                if (Array.isArray(appState.students) && appState.students.length > 0 && !localStorage.getItem('mim1_slinga_analisis_v1')) {
+                    soalAppState.students = appState.students.map((s, i) => ({
+                        id: i + 1,
+                        name: s.name,
+                        answers: {}
+                    }));
+                }
+                if (appState.settings && !localStorage.getItem('mim1_slinga_analisis_v1')) {
+                    soalAppState.meta.guru = appState.settings.teacherName || soalAppState.meta.guru;
+                }
+                soalPopulateStudentDropdown();
+                soalToggleInputMode(soalAppState.inputMode || 'card');
+                soalRecalculateAll();
+                soalIsInitialized = true;
+            } else {
+                soalRecalculateAll();
+            }
+        }
+
+        Object.assign(window, {
+            soalInitOrSync,
+            soalResetDefaultData,
+            soalSaveState,
+            soalRecalculateAll,
+            soalAddQuestionRow,
+            soalSetQuestionCountPrompt,
+            soalHandleKisiUpload,
+            soalToggleInputMode,
+            soalAddStudentRow,
+            soalPrevStudent,
+            soalNextStudent,
+            soalRenderStudentCard,
+            soalSetStudentPg,
+            soalToggleStudentPgk,
+            soalSetStudentManualScore,
+            soalUpdateStudentName,
+            soalUpdateMatrixAns,
+            soalUpdateQuestion,
+            soalRemoveQuestion,
+            soalRenderResultsTab,
+            soalPrintTarget,
+            soalPrintActiveReport,
+            soalExportToExcel,
+            soalSwitchTab
+        });
+
     </script>
 </body>
 </html>
