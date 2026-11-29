@@ -6810,735 +6810,559 @@ function soalNormalizeFormToken(raw) {
   if (s === "PG" || s === "PILGAN") return "PG";
   if (s === "PGK" || s === "PILGANKOMPLEKS" || s === "PILGANKOMPLEK") return "PGK";
   if (s === "MENJODOHKAN" || s === "JODOHKAN" || s === "MJD" || s === "PAS" || s === "JDH" || s === "JODOH") return "Menjodohkan";
-  if (s === "ISIAN" || s === "IS" || s === "ISIANSINGKAT") return "Isian";
-  if (s === "URAIAN" || s === "URIAN" || s === "UR" || s === "ESSAY") return "Uraian";
+  if if (s === "ISIAN" || s === "IS" || s === "ISIANSINGKAT") return "Isian";
+  if (s === "URAIAN" || s === "UR" || s === "ESSAY") return "Uraian";
   return null;
 }
 
-function soalMapLevelToDifficulty(raw) {
-  const s = raw.toUpperCase();
-  if (/\bC1\b|\bL1\b|MUDAH/.test(s)) return "Mudah";
-  if (/\bC[23]\b|\bL2\b|SEDANG/.test(s)) return "Sedang";
-  if (/\bC[456]\b|\bL3\b|SUKAR|SULIT|HOTS/.test(s)) return "Sukar";
-  return null;
+function soalNormalizeDifficulty(raw) {
+  const s = String(raw || "").toLowerCase();
+  if (s.includes("mudah") || s.includes("l1") || s.includes("c1") || s.includes("c2")) return "Mudah";
+  if (s.includes("sukar") || s.includes("sulit") || s.includes("l3") || s.includes("c4") || s.includes("c5") || s.includes("c6")) return "Sukar";
+  return "Sedang";
 }
 
-function soalCleanIndicatorText(txt) {
-  return txt
-    .replace(/\b(C[1-6]|L[1-3])\s*(\((Mengingat|Memahami|Menerapkan|Menganalisis|Mengevaluasi|Mencipta)\))?/gi, "")
-    .replace(/\b(Mengingat|Memahami|Menerapkan|Menganalisis)\s*[\(\)]?/gi, "")
-    .replace(/\b(PGK|PG|Menjodoh\s*kan|Jodohkan|MJD|PAS|Jdh|Isian|Uraian|Urian|UR|IS|Mudah|Sedang|Sulit|Sukar)\b/gi, "")
-    .replace(/\bCinta\s+(Allah(\s+dan\s+Rasul(-?Nya)?)?|Diri(\s+dan\s+Sesama)?|Sesama|Ilmu|Lingkungan|Tanah\s+Air|Keluarga|Bangsa)\b/gi, "")
-    .replace(/\b(Kemandirian|Kolaborasi|Penalaran\s+kritis|Bernalar\s+kritis)\b/gi, "")
-    .replace(/\s+/g, " ")
-    .replace(/^[\s\.,;:-]+|[\s\.,;:-]+$/g, "")
-    .trim();
+function soalExpandNumberRanges(str) {
+  const nums = [];
+  const parts = String(str || "").split(/[,;&\s]+/);
+  for (const part of parts) {
+    const rangeMatch = part.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+    if (rangeMatch) {
+      const a = parseInt(rangeMatch[1], 10);
+      const b = parseInt(rangeMatch[2], 10);
+      if (a <= b && b - a <= 100) {
+        for (let n = a; n <= b; n++) nums.push(n);
+      }
+    } else if (/^\d+$/.test(part)) {
+      const n = parseInt(part, 10);
+      if (n >= 1 && n <= 150) nums.push(n);
+    }
+  }
+  return nums;
 }
 
-function soalExtractKbcLabel(txt) {
-  const m = txt.match(/(Cinta\s+[A-Za-z&\s,-]{3,35})/i);
-  if (m) return m[1].replace(/\s+/g, " ").trim().slice(0, 35);
-  if (/kemandirian/i.test(txt)) return "Kemandirian (8 DPL)";
-  if (/kolaborasi/i.test(txt)) return "Kolaborasi (8 DPL)";
-  if (/kritis/i.test(txt)) return "Bernalar Kritis (8 DPL)";
-  return "";
-}
+function soalExtractItemsFromRows(rows) {
+  const itemMap = new Map();
+  let lastIndicator = "";
+  let lastDiff = "Sedang";
+  let lastKbc = "";
 
-// 1) DOCX PARSER
-async function soalParseDocxKisi(file) {
-  const arrayBuffer = await file.arrayBuffer();
-  const htmlRes = await mammoth.convertToHtml({ arrayBuffer });
-  const rawRes = await mammoth.extractRawText({ arrayBuffer });
-  const subject = soalDetectSubjectFromFullText(rawRes.value);
+  for (const row of rows) {
+    const cells = row.map(c => String(c || "").trim()).filter(Boolean);
+    if (cells.length === 0) continue;
+    const joined = cells.join(" | ");
+    if (/^(no|nomor)\b/i.test(cells[0]) && /indikator|kompetensi|materi|bentuk/i.test(joined)) continue;
 
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(htmlRes.value, "text/html");
-  const rows = Array.from(doc.querySelectorAll("tr"));
-
-  const itemsMap = new Map();
-  let colMap = null;
-
-  rows.forEach(tr => {
-    const cells = Array.from(tr.querySelectorAll("th, td")).map(td => td.textContent.replace(/\s+/g, " ").trim());
-    if (cells.length < 3) return;
-    const rowJoined = cells.join(" | ");
-
-    const headerTypes = {};
-    cells.forEach((c, idx) => {
-      const norm = soalNormalizeFormToken(c);
-      if (norm) headerTypes[idx] = norm;
-    });
-    if (Object.keys(headerTypes).length >= 3) {
-      colMap = headerTypes;
-      return;
+    // Cari teks terpanjang sebagai indikator pembelajaran
+    const longTexts = cells.filter(c => c.length >= 22 && !/^\d+([,\-\s]+\d+)*$/.test(c));
+    if (longTexts.length > 0) {
+      longTexts.sort((a, b) => b.length - a.length);
+      lastIndicator = longTexts[0];
     }
 
-    if (/indikator\s*soal/i.test(rowJoined) && /nomor\s*soal/i.test(rowJoined)) return;
-
-    if (colMap) {
-      let qNum = null, qType = null;
-      Object.entries(colMap).forEach(([cIdxStr, typeName]) => {
-        const cIdx = parseInt(cIdxStr);
-        if (cells[cIdx] && /^\d{1,2}$/.test(cells[cIdx])) {
-          const n = parseInt(cells[cIdx]);
-          if (n >= 1 && n <= 60) { qNum = n; qType = typeName; }
-        }
-      });
-      if (qNum !== null) {
-        let bestInd = "", diff = "Sedang", kbc = "";
-        cells.forEach((c, idx) => {
-          if (colMap[idx]) return;
-          const d = soalMapLevelToDifficulty(c);
-          if (d && c.length <= 18) diff = d;
-          if (/cinta/i.test(c) && c.length <= 45) kbc = c;
-          if (c.length > bestInd.length && !/^\d{1,2}$/.test(c)) bestInd = c;
-        });
-        itemsMap.set(qNum, { num: qNum, type: qType, difficulty: diff, kbc: kbc || soalExtractKbcLabel(rowJoined), indicator: bestInd });
-        return;
+    // Deteksi tingkat kesukaran
+    for (const c of cells) {
+      if (/\b(mudah|sedang|sukar|sulit|c1|c2|c3|c4|c5|c6|l1|l2|l3)\b/i.test(c) && c.length < 25) {
+        lastDiff = soalNormalizeDifficulty(c);
+      }
+      if (/cinta\s+(allah|ilmu|sesama|lingkungan|diri|tanah)/i.test(c)) {
+        lastKbc = c;
       }
     }
 
-    const lastCell = cells[cells.length - 1];
-    const prevCell = cells[cells.length - 2];
-    if (/^\d{1,2}$/.test(lastCell)) {
-      const qNum = parseInt(lastCell);
-      const qType = soalNormalizeFormToken(prevCell) || "PG";
-      if (qNum >= 1 && qNum <= 60) {
-        let indicator = cells.length >= 4 ? cells[cells.length - 4] : "";
-        if (!indicator || indicator.length < 10) {
-          indicator = cells.slice(0, cells.length - 2).sort((a, b) => b.length - a.length)[0] || "";
-        }
-        const levelCell = cells.length >= 3 ? cells[cells.length - 3] : "";
-        const kbcCell = cells.length >= 5 ? cells[cells.length - 5] : "";
-        itemsMap.set(qNum, {
-          num: qNum,
-          type: qType,
-          difficulty: soalMapLevelToDifficulty(levelCell) || soalMapLevelToDifficulty(rowJoined) || "Sedang",
-          kbc: soalExtractKbcLabel(kbcCell) || soalExtractKbcLabel(rowJoined),
-          indicator: indicator
-        });
+    // Deteksi bentuk soal & nomor soal pada baris
+    let detectedForm = null;
+    const foundNumbers = [];
+    for (const c of cells) {
+      const f = soalNormalizeFormToken(c);
+      if (f) detectedForm = f;
+      if (/^\d+(\s*[-–,]\s*\d+)*$/.test(c)) {
+        foundNumbers.push(...soalExpandNumberRanges(c));
       }
     }
-  });
 
-  return { subject, items: Array.from(itemsMap.values()).sort((a, b) => a.num - b.num) };
+    if (foundNumbers.length > 0) {
+      for (const num of foundNumbers) {
+        if (!itemMap.has(num)) {
+          itemMap.set(num, {
+            no: num,
+            type: detectedForm || "PG",
+            difficulty: lastDiff,
+            kbc: lastKbc,
+            indicator: lastIndicator || `Indikator Soal Nomor ${num}`
+          });
+        }
+      }
+    }
+  }
+
+  return Array.from(itemMap.values()).sort((a, b) => a.no - b.no);
 }
 
-// 2) PDF PARSER
-async function soalParsePdfKisi(file) {
-  const arrayBuffer = await file.arrayBuffer();
-  if (!window.pdfjsLib) throw new Error("Pustaka PDF.js belum termuat.");
-
-  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true });
-  const pdf = await loadingTask.promise;
-
+async function soalParseXlsxKisi(file) {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+  let allRows = [];
   let fullText = "";
+  for (const name of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" });
+    allRows = allRows.concat(rows);
+    fullText += rows.map(r => r.join(" ")).join("\n") + "\n";
+  }
+  return {
+    items: soalExtractItemsFromRows(allRows),
+    subject: soalDetectSubjectFromFullText(fullText)
+  };
+}
+
+async function soalParseDocxKisi(file) {
+  const buf = await file.arrayBuffer();
+  const res = await mammoth.convertToHtml({ arrayBuffer: buf });
+  const div = document.createElement("div");
+  div.innerHTML = res.value;
+  const rows = [];
+  div.querySelectorAll("tr").forEach(tr => {
+    const rowCells = Array.from(tr.querySelectorAll("td, th")).map(td => td.textContent.trim());
+    if (rowCells.some(Boolean)) rows.push(rowCells);
+  });
+  return {
+    items: soalExtractItemsFromRows(rows),
+    subject: soalDetectSubjectFromFullText(div.textContent || "")
+  };
+}
+
+async function soalParsePdfKisi(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let fullText = "";
+  const lines = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
-    const content = await page.getTextContent();
-    const items = content.items.slice().sort((a, b) => {
-      const dy = Math.abs(b.transform[5] - a.transform[5]);
-      if (dy > 4) return b.transform[5] - a.transform[5];
-      return a.transform[4] - b.transform[4];
-    });
-    fullText += items.map(it => it.str).join(" ") + "\n";
-  }
-
-  const subject = soalDetectSubjectFromFullText(fullText);
-
-  const normText = fullText
-    .replace(/Menjodoh\s+kan/gi, "Menjodohkan")
-    .replace(/Menerapkan\s*\(\)/gi, "(Menerapkan)")
-    .replace(/Menganalisis\s*\(/gi, "(Menganalisis)")
-    .replace(/RasulNya-/gi, "Rasul-Nya")
-    .replace(/\s+/g, " ");
-
-  const itemsMap = new Map();
-
-  const levelToken = "(?:C[1-6](?:\\s*\\([A-Za-z]+\\))?|Mudah|Sedang|Sulit|Sukar)";
-  const formToken = "(?:PGK|PG|Menjodohkan|Jodohkan|MJD|PAS|Jdh|Isian|Uraian|Urian|UR|IS)";
-  const blockRegex = new RegExp(
-    `((?:${levelToken}\\s*){1,5})\\s+((?:${formToken}\\s*){1,5})\\s+((?:\\b\\d{1,2}\\b\\s*){1,5})`,
-    "gi"
-  );
-
-  const blocks = [...normText.matchAll(blockRegex)];
-  if (blocks.length >= 3) {
-    blocks.forEach((b, bIdx) => {
-      const levels = [...b[1].matchAll(new RegExp(levelToken, "gi"))].map(m => m[0]);
-      const forms = [...b[2].matchAll(new RegExp(formToken, "gi"))].map(m => m[0]);
-      const nums = [...b[3].matchAll(/\b(\d{1,2})\b/g)].map(m => parseInt(m[1])).filter(n => n >= 1 && n <= 60);
-
-      const prevEnd = bIdx > 0 ? blocks[bIdx - 1].index + blocks[bIdx - 1][0].length : Math.max(0, b.index - 450);
-      const rawWindow = normText.slice(Math.max(prevEnd, b.index - 450), b.index);
-
-      const indSentences = [...rawWindow.matchAll(/((?:Disajikan|Murid\s+dapat|Peserta\s+didik\s+dapat|Peserta\s+didlik\s+dapat|Siswa\s+dapat|Dapat\s+menyebutkan|Jelaskan)[^.]{10,220}\.?)/gi)]
-        .map(m => soalCleanIndicatorText(m[1]));
-
-      const count = Math.min(forms.length, nums.length);
-      for (let i = 0; i < count; i++) {
-        const qNum = nums[i];
-        const qType = soalNormalizeFormToken(forms[i]) || "PG";
-        const diff = soalMapLevelToDifficulty(levels[i] || levels[0] || "") || "Sedang";
-        const ind = indSentences[i] || indSentences[0] || soalCleanIndicatorText(rawWindow.slice(-180)) || `Indikator soal nomor ${qNum}`;
-
-        if (!itemsMap.has(qNum)) {
-          itemsMap.set(qNum, {
-            num: qNum,
-            type: qType,
-            difficulty: diff,
-            kbc: soalExtractKbcLabel(rawWindow),
-            indicator: ind
-          });
-        }
+    const tc = await page.getTextContent();
+    const byY = {};
+    for (const item of tc.items) {
+      const y = Math.round(item.transform[5] / 4) * 4;
+      if (!byY[y]) byY[y] = [];
+      byY[y].push({ x: item.transform[4], str: item.str });
+    }
+    const sortedYs = Object.keys(byY).map(Number).sort((a, b) => b - a);
+    for (const y of sortedYs) {
+      const rowCells = byY[y].sort((a, b) => a.x - b.x).map(i => i.str.trim()).filter(Boolean);
+      if (rowCells.length) {
+        lines.push(rowCells);
+        fullText += rowCells.join(" ") + "\n";
       }
-    });
-  }
-
-  if (itemsMap.size < 5) {
-    const mathMatches = [...normText.matchAll(/\b(L[1-3])\s+(\d{1,2})\b/g)];
-    if (mathMatches.length >= 5) {
-      mathMatches.forEach((m, idx) => {
-        const qNum = parseInt(m[2]);
-        if (qNum < 1 || qNum > 60) return;
-        const diff = soalMapLevelToDifficulty(m[1]) || "Sedang";
-        let qType = "PG";
-        if (qNum >= 16 && qNum <= 20) qType = "PGK";
-        else if (qNum >= 21 && qNum <= 25) qType = "Menjodohkan";
-        else if (qNum >= 26 && qNum <= 30) qType = "Isian";
-        else if (qNum >= 31) qType = "Uraian";
-
-        const prevEnd = idx > 0 ? mathMatches[idx - 1].index + mathMatches[idx - 1][0].length : Math.max(0, m.index - 320);
-        const rawWindow = normText.slice(Math.max(prevEnd, m.index - 320), m.index);
-        const indMatch = rawWindow.match(/((?:Disajikan|Murid\s+dapat|Peserta\s+didik\s+dapat)[^.]{12,240})/i);
-        const ind = indMatch ? soalCleanIndicatorText(indMatch[1]) : soalCleanIndicatorText(rawWindow.slice(-180));
-
-        if (!itemsMap.has(qNum)) {
-          itemsMap.set(qNum, {
-            num: qNum,
-            type: qType,
-            difficulty: diff,
-            kbc: soalExtractKbcLabel(rawWindow),
-            indicator: ind || `Indikator soal nomor ${qNum}`
-          });
-        }
-      });
     }
   }
-
-  return { subject, items: Array.from(itemsMap.values()).sort((a, b) => a.num - b.num) };
+  return {
+    items: soalExtractItemsFromRows(lines),
+    subject: soalDetectSubjectFromFullText(fullText)
+  };
 }
 
-// 3) XLSX PARSER
-async function soalParseXlsxKisi(file) {
-  const data = await file.arrayBuffer();
-  const workbook = XLSX.read(data, { type: "array" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-
-  const fullStr = rows.map(r => r.join(" ")).join("\n");
-  const subject = soalDetectSubjectFromFullText(fullStr);
-  const itemsMap = new Map();
-
-  rows.forEach(row => {
-    const cells = row.map(c => String(c).trim());
-    const joined = cells.join(" | ");
-    let qNum = null, qType = null, longestText = "";
-
-    cells.forEach(s => {
-      if (/^\d{1,2}$/.test(s)) {
-        const n = parseInt(s);
-        if (n >= 1 && n <= 60 && qNum === null) qNum = n;
-      } else {
-        const t = soalNormalizeFormToken(s);
-        if (t && !qType) qType = t;
-        else if (s.length > longestText.length && !/^(mudah|sedang|sukar|sulit|c[1-6]|l[1-3])$/i.test(s)) {
-          longestText = s;
-        }
-      }
-    });
-
-    if (qNum !== null && longestText.length >= 8 && !itemsMap.has(qNum)) {
-      itemsMap.set(qNum, {
-        num: qNum,
-        type: qType || "PG",
-        difficulty: soalMapLevelToDifficulty(joined) || "Sedang",
-        kbc: soalExtractKbcLabel(joined),
-        indicator: longestText
-      });
-    }
-  });
-
-  return { subject, items: Array.from(itemsMap.values()).sort((a, b) => a.num - b.num) };
+// ==================== TAB & RENDER ENGINE ANALISIS SOAL ====================
+function soalEscapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
+    .replace(/"/g, """);
 }
 
-// ==================== SCORING ENGINE ====================
-function soalComputeItemScore(q, rawAns) {
-  if (rawAns === undefined || rawAns === null || String(rawAns).trim() === "") return 0;
-  const maxS = parseFloat(q.maxScore) || 0;
-  if (maxS <= 0) return 0;
+function soalSwitchTab(panelId, btnEl) {
+  document.querySelectorAll("#soalAnalysisSuite .tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll("#soalAnalysisSuite .tab-btn").forEach(b => b.classList.remove("active"));
+  const target = document.getElementById(panelId);
+  if (target) target.classList.add("active");
+  if (btnEl) btnEl.classList.add("active");
 
-  if (q.type === "PG") {
-    const k = String(q.key || "").trim().toUpperCase();
-    const a = String(rawAns).trim().toUpperCase();
-    return (k !== "" && a === k) ? maxS : 0;
+  if (panelId === "tab-input") {
+    soalPopulateStudentSelect();
+    soalRenderStudentCard();
+    soalRenderMatrixTable();
+  } else if (panelId === "tab-hasil") {
+    soalRenderResultsTab();
+  } else if (panelId === "tab-analisis") {
+    soalRenderItemAnalysisTab();
   }
-
-  if (q.type === "PGK") {
-    const keys = String(q.key || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
-    const ans = [...new Set(String(rawAns).toUpperCase().split(",").map(s => s.trim()).filter(Boolean))];
-    if (keys.length === 0 || ans.length === 0) return 0;
-
-    let matches = 0;
-    ans.forEach(opt => { if (keys.includes(opt)) matches++; });
-    const excess = Math.max(0, ans.length - keys.length);
-    const netMatches = Math.max(0, matches - excess);
-    return (netMatches / keys.length) * maxS;
-  }
-
-  const num = parseFloat(rawAns);
-  if (isNaN(num)) return 0;
-  return Math.min(maxS, Math.max(0, num));
-}
-
-function soalComputeAllStudents() {
-  const totalMax = soalAppState.questions.reduce((acc, q) => acc + (parseFloat(q.maxScore) || 0), 0);
-  const kktp = parseFloat(soalAppState.meta.kktp) || 70;
-
-  const computed = soalAppState.students.map((st, sIdx) => {
-    let byType = { PG: 0, PGK: 0, Menjodohkan: 0, Isian: 0, Uraian: 0 };
-    let itemScores = [];
-    let rawTotal = 0;
-
-    soalAppState.questions.forEach((q, qIdx) => {
-      const sc = soalComputeItemScore(q, st.answers[qIdx]);
-      itemScores.push(sc);
-      rawTotal += sc;
-      if (byType[q.type] !== undefined) byType[q.type] += sc;
-    });
-
-    const finalScore = totalMax > 0 ? (rawTotal / totalMax) * 100 : 0;
-    let predikat = "D (Perlu Bimbingan)";
-    if (finalScore >= 90) predikat = "A (Sangat Baik)";
-    else if (finalScore >= 80) predikat = "B (Baik)";
-    else if (finalScore >= kktp) predikat = "C (Cukup)";
-
-    const status = finalScore >= kktp ? "TUNTAS" : "TIDAK TUNTAS";
-    const tindak = finalScore >= 90 ? "Pengayaan" : (finalScore >= kktp ? "Lanjut Materi" : "Remedial");
-
-    return { absen: sIdx + 1, name: st.name, byType, itemScores, rawTotal, finalScore, predikat, status, tindak, rank: 1 };
-  });
-
-  const sortedScores = [...computed].map(c => c.finalScore).sort((a, b) => b - a);
-  computed.forEach(c => { c.rank = sortedScores.indexOf(c.finalScore) + 1; });
-
-  return { computed, totalMax, kktp };
-}
-
-// ==================== TAB 1: RENDER QUESTIONS ====================
-function soalRenderQuestionsTable() {
-  const tbody = document.getElementById("tbody-questions");
-  tbody.innerHTML = "";
-  const totalMax = soalAppState.questions.reduce((acc, q) => acc + (parseFloat(q.maxScore) || 0), 0);
-  let counts = { PG: 0, PGK: 0, Menjodohkan: 0, Isian: 0, Uraian: 0 };
-
-  soalAppState.questions.forEach((q, idx) => {
-    if (counts[q.type] !== undefined) counts[q.type]++;
-    const weight = totalMax > 0 ? ((parseFloat(q.maxScore) || 0) / totalMax) * 100 : 0;
-
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td class="center bold">${idx + 1}</td>
-      <td>
-        <select onchange="soalUpdateQuestion(${idx}, 'type', this.value)">
-          <option value="PG" ${q.type === 'PG' ? 'selected' : ''}>PG</option>
-          <option value="PGK" ${q.type === 'PGK' ? 'selected' : ''}>PGK</option>
-          <option value="Menjodohkan" ${q.type === 'Menjodohkan' ? 'selected' : ''}>Menjodohkan</option>
-          <option value="Isian" ${q.type === 'Isian' ? 'selected' : ''}>Isian</option>
-          <option value="Uraian" ${q.type === 'Uraian' ? 'selected' : ''}>Uraian</option>
-        </select>
-      </td>
-      <td>
-        <input type="text" value="${soalEscapeHtml(q.key)}" placeholder="${q.type === 'PG' ? 'A' : (q.type === 'PGK' ? 'B,D' : 'Pedoman...')}"
-               onchange="soalUpdateQuestion(${idx}, 'key', this.value)" />
-      </td>
-      <td>
-        <input type="number" min="0" step="0.5" value="${q.maxScore}" class="center"
-               onchange="soalUpdateQuestion(${idx}, 'maxScore', parseFloat(this.value)||0)" />
-      </td>
-      <td class="center">${weight.toFixed(1)}%</td>
-      <td>
-        <select onchange="soalUpdateQuestion(${idx}, 'difficulty', this.value)">
-          <option value="Mudah" ${q.difficulty === 'Mudah' ? 'selected' : ''}>Mudah</option>
-          <option value="Sedang" ${q.difficulty === 'Sedang' ? 'selected' : ''}>Sedang</option>
-          <option value="Sukar" ${q.difficulty === 'Sukar' ? 'selected' : ''}>Sukar</option>
-        </select>
-      </td>
-      <td>
-        <input type="text" value="${soalEscapeHtml(q.kbc || '')}" placeholder="Cinta Allah / Sesama..."
-               onchange="soalUpdateQuestion(${idx}, 'kbc', this.value)" />
-      </td>
-      <td>
-        <input type="text" value="${soalEscapeHtml(q.indicator || '')}" placeholder="Indikator / Tujuan Pembelajaran..."
-               onchange="soalUpdateQuestion(${idx}, 'indicator', this.value)" />
-      </td>
-      <td class="center">
-        <button class="btn btn-danger btn-sm" onclick="soalRemoveQuestion(${idx})" title="Hapus soal">✕</button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  document.getElementById("total-max-score").textContent = totalMax;
-  document.getElementById("summary-q-types").textContent =
-    `Total ${soalAppState.questions.length} Soal Aktif (PG: ${counts.PG} | PGK: ${counts.PGK} | Jodoh: ${counts.Menjodohkan} | Isian: ${counts.Isian} | Uraian: ${counts.Uraian})`;
-}
-
-function soalUpdateQuestion(idx, field, val) {
-  soalAppState.questions[idx][field] = val;
-  soalRecalculateAll();
 }
 
 function soalAddQuestionRow() {
-  soalAppState.questions.push({ type: "PG", key: "A", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Ilmu", indicator: "" });
-  soalRecalculateAll();
-}
-
-function soalRemoveQuestion(idx) {
-  if (soalAppState.questions.length <= 1) return alert("Minimal harus ada 1 soal.");
-  soalAppState.questions.splice(idx, 1);
-  soalAppState.students.forEach(st => {
-    const newAns = {};
-    Object.keys(st.answers).forEach(k => {
-      const ki = parseInt(k);
-      if (ki < idx) newAns[ki] = st.answers[ki];
-      else if (ki > idx) newAns[ki - 1] = st.answers[ki];
-    });
-    st.answers = newAns;
+  const idx = soalAppState.questions.length + 1;
+  soalAppState.questions.push({
+    type: "PG",
+    key: "A",
+    maxScore: 2,
+    difficulty: "Sedang",
+    kbc: "Cinta Ilmu",
+    indicator: `Indikator Butir Soal ${idx}`
   });
   soalRecalculateAll();
 }
 
 function soalSetQuestionCountPrompt() {
-  const n = parseInt(prompt("Masukkan jumlah total soal yang diinginkan (mis. 20, 25, 30, 35):", soalAppState.questions.length));
-  if (isNaN(n) || n < 1 || n > 100) return;
-  while (soalAppState.questions.length < n) {
-    soalAppState.questions.push({ type: "PG", key: "A", maxScore: 2, difficulty: "Sedang", kbc: "", indicator: "" });
+  const val = prompt("Masukkan jumlah butir soal yang diinginkan (1 - 100):", soalAppState.questions.length);
+  if (!val) return;
+  const count = Math.max(1, Math.min(100, parseInt(val, 10) || 20));
+  while (soalAppState.questions.length < count) {
+    const n = soalAppState.questions.length + 1;
+    soalAppState.questions.push({
+      type: "PG", key: "A", maxScore: 2, difficulty: "Sedang", kbc: "Cinta Ilmu", indicator: `Indikator Soal ${n}`
+    });
   }
-  if (soalAppState.questions.length > n) soalAppState.questions.length = n;
+  if (soalAppState.questions.length > count) {
+    soalAppState.questions.length = count;
+  }
   soalRecalculateAll();
 }
 
-// ==================== TAB 2: STUDENT INPUT ====================
+function soalRemoveQuestion(idx) {
+  if (soalAppState.questions.length <= 1) return;
+  soalAppState.questions.splice(idx, 1);
+  soalRecalculateAll();
+}
+
+function soalUpdateQuestionField(idx, field, val) {
+  if (!soalAppState.questions[idx]) return;
+  if (field === "maxScore") {
+    soalAppState.questions[idx][field] = Math.max(0.5, parseFloat(val) || 1);
+  } else {
+    soalAppState.questions[idx][field] = val;
+  }
+  soalRecalculateAll();
+}
+
+function soalRenderQuestionsTable() {
+  const tbody = document.getElementById("tbody-questions");
+  if (!tbody) return;
+
+  const totalMax = soalAppState.questions.reduce((s, q) => s + (parseFloat(q.maxScore) || 0), 0);
+  const typeCounts = { PG: 0, PGK: 0, Menjodohkan: 0, Isian: 0, Uraian: 0 };
+
+  tbody.innerHTML = soalAppState.questions.map((q, idx) => {
+    if (typeCounts[q.type] !== undefined) typeCounts[q.type]++;
+    const weightPct = totalMax > 0 ? (((parseFloat(q.maxScore) || 0) / totalMax) * 100).toFixed(1) : "0.0";
+    return `
+      <tr>
+        <td class="center bold">${idx + 1}</td>
+        <td>
+          <select onchange="soalUpdateQuestionField(${idx}, 'type', this.value)">
+            ${["PG", "PGK", "Menjodohkan", "Isian", "Uraian"].map(t => `<option value="${t}" ${q.type === t ? "selected" : ""}>${t}</option>`).join("")}
+          </select>
+        </td>
+        <td><input type="text" value="${soalEscapeHtml(q.key)}" onchange="soalUpdateQuestionField(${idx}, 'key', this.value)" /></td>
+        <td><input type="number" step="0.5" min="0.5" value="${q.maxScore}" onchange="soalUpdateQuestionField(${idx}, 'maxScore', this.value)" /></td>
+        <td class="center">${weightPct}%</td>
+        <td>
+          <select onchange="soalUpdateQuestionField(${idx}, 'difficulty', this.value)">
+            ${["Mudah", "Sedang", "Sukar"].map(d => `<option value="${d}" ${q.difficulty === d ? "selected" : ""}>${d}</option>`).join("")}
+          </select>
+        </td>
+        <td><input type="text" value="${soalEscapeHtml(q.kbc || "")}" onchange="soalUpdateQuestionField(${idx}, 'kbc', this.value)" /></td>
+        <td><input type="text" value="${soalEscapeHtml(q.indicator || "")}" onchange="soalUpdateQuestionField(${idx}, 'indicator', this.value)" /></td>
+        <td class="center"><button type="button" class="btn btn-danger btn-sm" onclick="soalRemoveQuestion(${idx})">✕</button></td>
+      </tr>
+    `;
+  }).join("");
+
+  document.getElementById("total-max-score").textContent = totalMax;
+  document.getElementById("summary-q-types").textContent =
+    `PG: ${typeCounts.PG} | PGK: ${typeCounts.PGK} | Menjodohkan: ${typeCounts.Menjodohkan} | Isian: ${typeCounts.Isian} | Uraian: ${typeCounts.Uraian}`;
+}
+
+// ==================== SCORING ENGINE (PG, PGK PROPORSIONAL, ISIAN/URAIAN) ====================
+function soalScoreItemForStudent(q, rawAns) {
+  const maxScore = parseFloat(q.maxScore) || 0;
+  if (rawAns === undefined || rawAns === null || String(rawAns).trim() === "") return 0;
+  const ansStr = String(rawAns).trim();
+
+  if (q.type === "PG") {
+    return ansStr.toUpperCase() === String(q.key || "").trim().toUpperCase() ? maxScore : 0;
+  }
+  if (q.type === "PGK") {
+    const keySet = new Set(String(q.key || "").toUpperCase().split(/[,;\s]+/).filter(Boolean));
+    const ansArr = Array.from(new Set(ansStr.toUpperCase().split(/[,;\s]+/).filter(Boolean)));
+    if (keySet.size === 0 || ansArr.length === 0) return 0;
+    let correctHits = 0;
+    let wrongHits = 0;
+    ansArr.forEach(opt => {
+      if (keySet.has(opt)) correctHits++;
+      else wrongHits++;
+    });
+    const ratio = Math.max(0, (correctHits - wrongHits * 0.5) / keySet.size);
+    return Math.round(ratio * maxScore * 100) / 100;
+  }
+  const num = parseFloat(ansStr.replace(",", "."));
+  if (Number.isFinite(num)) {
+    return Math.max(0, Math.min(maxScore, num));
+  }
+  return ansStr.toLowerCase() === String(q.key || "").trim().toLowerCase() ? maxScore : 0;
+}
+
+function soalComputeStudentSummary(student) {
+  const breakdown = { PG: 0, PGK: 0, Menjodohkan: 0, Isian: 0, Uraian: 0 };
+  let rawTotal = 0;
+  let maxTotal = 0;
+
+  soalAppState.questions.forEach((q, idx) => {
+    const maxS = parseFloat(q.maxScore) || 0;
+    maxTotal += maxS;
+    const sc = soalScoreItemForStudent(q, student.answers[idx]);
+    rawTotal += sc;
+    if (breakdown[q.type] !== undefined) breakdown[q.type] += sc;
+  });
+
+  const finalScore = maxTotal > 0 ? (rawTotal / maxTotal) * 100 : 0;
+  return { breakdown, rawTotal, maxTotal, finalScore };
+}
+
+// ==================== INPUT TAB (CARD & MATRIX) ====================
 function soalToggleInputMode(mode) {
   soalAppState.inputMode = mode;
   document.getElementById("input-card-view").style.display = mode === "card" ? "block" : "none";
   document.getElementById("input-table-view").style.display = mode === "table" ? "block" : "none";
-  document.getElementById("btn-mode-card").className = mode === "card" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
-  document.getElementById("btn-mode-table").className = mode === "table" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
   if (mode === "card") soalRenderStudentCard();
   else soalRenderMatrixTable();
 }
 
-function soalPopulateStudentDropdown() {
+function soalPopulateStudentSelect() {
   const sel = document.getElementById("select-student-card");
-  sel.innerHTML = "";
-  soalAppState.students.forEach((st, idx) => {
-    const opt = document.createElement("option");
-    opt.value = idx;
-    opt.textContent = `${idx + 1}. ${st.name}`;
-    if (idx === soalAppState.currentStudentIdx) opt.selected = true;
-    sel.appendChild(opt);
-  });
+  if (!sel) return;
+  sel.innerHTML = soalAppState.students.map((s, idx) =>
+    `<option value="${idx}" ${idx === soalAppState.currentStudentIdx ? "selected" : ""}>${idx + 1}. ${soalEscapeHtml(s.name)}</option>`
+  ).join("");
 }
 
 function soalPrevStudent() {
-  if (soalAppState.currentStudentIdx > 0) {
-    soalAppState.currentStudentIdx--;
-    soalPopulateStudentDropdown();
-    soalRenderStudentCard();
-  }
+  soalAppState.currentStudentIdx = (soalAppState.currentStudentIdx - 1 + soalAppState.students.length) % soalAppState.students.length;
+  soalPopulateStudentSelect();
+  soalRenderStudentCard();
 }
 
 function soalNextStudent() {
-  if (soalAppState.currentStudentIdx < soalAppState.students.length - 1) {
-    soalAppState.currentStudentIdx++;
-    soalPopulateStudentDropdown();
-    soalRenderStudentCard();
-  }
+  soalAppState.currentStudentIdx = (soalAppState.currentStudentIdx + 1) % soalAppState.students.length;
+  soalPopulateStudentSelect();
+  soalRenderStudentCard();
+}
+
+function soalAddStudentRow() {
+  const name = prompt("Masukkan nama peserta didik baru:");
+  if (!name || !name.trim()) return;
+  soalAppState.students.push({ id: soalAppState.students.length + 1, name: name.trim(), answers: {} });
+  soalPopulateStudentSelect();
+  soalRecalculateAll();
+}
+
+function soalSetAnswer(studentIdx, qIdx, val) {
+  const st = soalAppState.students[studentIdx];
+  if (!st) return;
+  st.answers[qIdx] = val;
+  soalSaveState();
+  if (soalAppState.inputMode === "card") soalRenderStudentCard();
+}
+
+function soalTogglePgkOption(studentIdx, qIdx, opt) {
+  const st = soalAppState.students[studentIdx];
+  if (!st) return;
+  const cur = new Set(String(st.answers[qIdx] || "").toUpperCase().split(/[,;\s]+/).filter(Boolean));
+  if (cur.has(opt)) cur.delete(opt);
+  else cur.add(opt);
+  st.answers[qIdx] = Array.from(cur).sort().join(",");
+  soalSaveState();
+  soalRenderStudentCard();
 }
 
 function soalRenderStudentCard() {
   const sel = document.getElementById("select-student-card");
-  if (sel.value !== "") soalAppState.currentStudentIdx = parseInt(sel.value);
+  if (sel && sel.value !== "") soalAppState.currentStudentIdx = parseInt(sel.value, 10) || 0;
   const st = soalAppState.students[soalAppState.currentStudentIdx];
-  if (!st) return;
-
   const container = document.getElementById("card-questions-container");
-  container.innerHTML = "";
+  if (!st || !container) return;
 
-  soalAppState.questions.forEach((q, qIdx) => {
-    const curAns = st.answers[qIdx] !== undefined ? String(st.answers[qIdx]) : "";
-    const itemScore = soalComputeItemScore(q, curAns);
+  const summary = soalComputeStudentSummary(st);
+  document.getElementById("card-live-score").textContent = summary.finalScore.toFixed(2);
 
-    const card = document.createElement("div");
-    card.className = "quick-item-card";
-
+  container.innerHTML = soalAppState.questions.map((q, qIdx) => {
+    const curVal = String(st.answers[qIdx] ?? "");
     let controlHtml = "";
     if (q.type === "PG") {
-      const opts = ["A", "B", "C", "D"];
-      controlHtml = `<div class="opt-btn-group">` + opts.map(o =>
-        `<button type="button" class="opt-btn ${curAns.toUpperCase() === o ? 'selected' : ''}"
-                 onclick="soalSetStudentPg(${qIdx}, '${o}')">${o}</button>`
+      controlHtml = `<div class="opt-btn-group">` + ["A", "B", "C", "D"].map(opt =>
+        `<button type="button" class="opt-btn ${curVal.toUpperCase() === opt ? "selected" : ""}" onclick="soalSetAnswer(${soalAppState.currentStudentIdx}, ${qIdx}, '${opt}')">${opt}</button>`
       ).join("") + `</div>`;
     } else if (q.type === "PGK") {
-      const opts = ["A", "B", "C", "D", "E"];
-      const selectedArr = curAns.toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
-      controlHtml = `<div class="opt-btn-group">` + opts.map(o =>
-        `<button type="button" class="opt-btn ${selectedArr.includes(o) ? 'selected' : ''}"
-                 onclick="soalToggleStudentPgk(${qIdx}, '${o}')">${o}</button>`
+      const selectedSet = new Set(curVal.toUpperCase().split(/[,;\s]+/).filter(Boolean));
+      controlHtml = `<div class="opt-btn-group">` + ["A", "B", "C", "D"].map(opt =>
+        `<button type="button" class="opt-btn ${selectedSet.has(opt) ? "selected" : ""}" onclick="soalTogglePgkOption(${soalAppState.currentStudentIdx}, ${qIdx}, '${opt}')">${opt}</button>`
       ).join("") + `</div>`;
     } else {
-      controlHtml = `
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-size:0.78rem; color:var(--muted);">Skor (0–${q.maxScore}):</span>
-          <input type="number" min="0" max="${q.maxScore}" step="0.5" value="${curAns}"
-                 style="width:80px; text-align:center; font-weight:700; font-size:0.95rem;"
-                 onchange="soalSetStudentManualScore(${qIdx}, this.value)" />
-        </div>
-      `;
+      controlHtml = `<input type="number" step="0.5" min="0" max="${q.maxScore}" value="${soalEscapeHtml(curVal)}" placeholder="0 - ${q.maxScore}" style="width:110px; font-weight:700;" onchange="soalSetAnswer(${soalAppState.currentStudentIdx}, ${qIdx}, this.value)" />`;
     }
 
-    card.innerHTML = `
-      <div class="quick-item-info">
-        <div class="q-head">Soal ${qIdx + 1} • <span class="badge badge-info">${q.type}</span> (Kunci: ${soalEscapeHtml(q.key)})</div>
-        <div class="q-desc">${soalEscapeHtml(q.indicator || '-')}</div>
-      </div>
-      <div>${controlHtml}</div>
-      <div style="min-width:75px; text-align:right; font-weight:700; color:var(--primary);">
-        +${itemScore.toFixed(1)} / ${q.maxScore}
+    return `
+      <div class="quick-item-card">
+        <div class="quick-item-info">
+          <div class="q-head">Soal ${qIdx + 1} (${q.type} • Maks: ${q.maxScore} • Kunci: ${soalEscapeHtml(q.key)})</div>
+          <div class="q-desc">${soalEscapeHtml(q.indicator || "")}</div>
+        </div>
+        ${controlHtml}
       </div>
     `;
-    container.appendChild(card);
-  });
-
-  soalUpdateCardLiveScore();
-}
-
-function soalSetStudentPg(qIdx, opt) {
-  const st = soalAppState.students[soalAppState.currentStudentIdx];
-  st.answers[qIdx] = (st.answers[qIdx] === opt) ? "" : opt;
-  soalRecalculateAll();
-}
-
-function soalToggleStudentPgk(qIdx, opt) {
-  const st = soalAppState.students[soalAppState.currentStudentIdx];
-  let arr = String(st.answers[qIdx] || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
-  if (arr.includes(opt)) arr = arr.filter(x => x !== opt);
-  else arr.push(opt);
-  st.answers[qIdx] = arr.join(",");
-  soalRecalculateAll();
-}
-
-function soalSetStudentManualScore(qIdx, val) {
-  const st = soalAppState.students[soalAppState.currentStudentIdx];
-  st.answers[qIdx] = val;
-  soalRecalculateAll();
-}
-
-function soalUpdateCardLiveScore() {
-  const { computed } = soalComputeAllStudents();
-  const cur = computed[soalAppState.currentStudentIdx];
-  if (cur) document.getElementById("card-live-score").textContent = `${cur.finalScore.toFixed(2)} (${cur.status})`;
+  }).join("");
 }
 
 function soalRenderMatrixTable() {
   const thead = document.getElementById("thead-matrix");
   const tbody = document.getElementById("tbody-matrix");
+  if (!thead || !tbody) return;
 
-  let hHtml = `<tr><th style="width:40px;">No</th><th style="min-width:190px;">Nama Peserta Didik</th>`;
-  soalAppState.questions.forEach((q, idx) => {
-    hHtml += `<th style="min-width:62px;">S-${idx + 1}<br/><span style="font-size:0.68rem; font-weight:400;">${q.type} (${q.maxScore})</span></th>`;
-  });
-  hHtml += `<th>Nilai</th></tr>`;
-  thead.innerHTML = hHtml;
+  thead.innerHTML = `<tr>
+    <th>No</th>
+    <th style="min-width:180px;">Nama Siswa</th>
+    ${soalAppState.questions.map((q, i) => `<th>${i + 1}<br/><span style="font-size:0.68rem;font-weight:400;">${q.type}</span></th>`).join("")}
+    <th>Nilai</th>
+  </tr>`;
 
-  const { computed } = soalComputeAllStudents();
-  tbody.innerHTML = "";
-
-  soalAppState.students.forEach((st, sIdx) => {
-    const tr = document.createElement("tr");
-    let rowHtml = `
+  tbody.innerHTML = soalAppState.students.map((st, sIdx) => {
+    const sum = soalComputeStudentSummary(st);
+    const cells = soalAppState.questions.map((q, qIdx) => {
+      const val = soalEscapeHtml(st.answers[qIdx] ?? "");
+      return `<td><input type="text" style="min-width:46px;text-align:center;" value="${val}" onchange="soalSetAnswer(${sIdx}, ${qIdx}, this.value); soalRenderMatrixTable();" /></td>`;
+    }).join("");
+    return `<tr>
       <td class="center bold">${sIdx + 1}</td>
-      <td><input type="text" value="${soalEscapeHtml(st.name)}" onchange="soalUpdateStudentName(${sIdx}, this.value)" /></td>
-    `;
-    soalAppState.questions.forEach((q, qIdx) => {
-      const val = st.answers[qIdx] !== undefined ? st.answers[qIdx] : "";
-      const isManual = (q.type !== "PG" && q.type !== "PGK");
-      rowHtml += `
-        <td>
-          <input type="${isManual ? 'number' : 'text'}"
-                 ${isManual ? `min="0" max="${q.maxScore}" step="0.5"` : ''}
-                 value="${soalEscapeHtml(String(val))}"
-                 class="center"
-                 onchange="soalUpdateMatrixAns(${sIdx}, ${qIdx}, this.value)" />
-        </td>
-      `;
-    });
-    rowHtml += `<td class="center bold" style="color:var(--primary);">${computed[sIdx].finalScore.toFixed(1)}</td>`;
-    tr.innerHTML = rowHtml;
-    tbody.appendChild(tr);
-  });
+      <td class="bold">${soalEscapeHtml(st.name)}</td>
+      ${cells}
+      <td class="center bold">${sum.finalScore.toFixed(1)}</td>
+    </tr>`;
+  }).join("");
 }
 
-function soalUpdateStudentName(sIdx, val) {
-  soalAppState.students[sIdx].name = val;
-  soalPopulateStudentDropdown();
-  soalSaveState();
+// ==================== HASIL NILAI, RANK & KKTP ====================
+function soalGetPredikat(score, kktp) {
+  if (score >= 90) return "A (Sangat Baik)";
+  if (score >= 80) return "B (Baik)";
+  if (score >= kktp) return "C (Cukup)";
+  return "D (Perlu Bimbingan)";
 }
 
-function soalUpdateMatrixAns(sIdx, qIdx, val) {
-  soalAppState.students[sIdx].answers[qIdx] = val;
-  soalRecalculateAll();
-}
-
-function soalAddStudentRow() {
-  soalAppState.students.push({ id: soalAppState.students.length + 1, name: `Siswa Baru ${soalAppState.students.length + 1}`, answers: {} });
-  soalPopulateStudentDropdown();
-  soalRecalculateAll();
-}
-
-// ==================== TAB 3: LAPORAN HASIL ====================
 function soalRenderResultsTab() {
-  const { computed, kktp } = soalComputeAllStudents();
-  const sortMode = document.getElementById("sort-hasil").value;
+  const tbody = document.getElementById("tbody-hasil");
+  if (!tbody) return;
+  const kktp = parseFloat(document.getElementById("meta-kktp").value) || 70;
+  const sortMode = document.getElementById("sort-hasil")?.value || "absen";
 
-  let displayList = [...computed];
-  if (sortMode === "rank") displayList.sort((a, b) => a.rank - b.rank || a.absen - b.absen);
-  else if (sortMode === "tidak_tuntas") displayList.sort((a, b) => (a.status === b.status ? a.absen - b.absen : (a.status === "TIDAK TUNTAS" ? -1 : 1)));
+  const rows = soalAppState.students.map((st, idx) => {
+    const res = soalComputeStudentSummary(st);
+    return { absen: idx + 1, name: st.name, ...res };
+  });
 
-  const n = computed.length;
-  const scores = computed.map(c => c.finalScore);
-  const avg = n > 0 ? scores.reduce((a, b) => a + b, 0) / n : 0;
-  const maxV = n > 0 ? Math.max(...scores) : 0;
-  const minV = n > 0 ? Math.min(...scores) : 0;
-  const tuntasCount = computed.filter(c => c.status === "TUNTAS").length;
-  const tidakCount = n - tuntasCount;
-  const pctTuntas = n > 0 ? (tuntasCount / n) * 100 : 0;
+  const sortedForRank = [...rows].sort((a, b) => b.finalScore - a.finalScore);
+  rows.forEach(r => {
+    r.rank = sortedForRank.findIndex(x => x.finalScore === r.finalScore) + 1;
+  });
+
+  if (sortMode === "rank") rows.sort((a, b) => a.rank - b.rank);
+  else if (sortMode === "tidak_tuntas") rows.sort((a, b) => (a.finalScore >= kktp) - (b.finalScore >= kktp));
+
+  let tuntasCount = 0;
+  let sumFinal = 0;
+  const rangeBuckets = { "90 - 100 (A)": 0, "80 - 89 (B)": 0, [`${kktp} - 79 (C)`]: 0, [`< ${kktp} (D)`]: 0 };
+
+  tbody.innerHTML = rows.map(r => {
+    const isTuntas = r.finalScore >= kktp;
+    if (isTuntas) tuntasCount++;
+    sumFinal += r.finalScore;
+
+    if (r.finalScore >= 90) rangeBuckets["90 - 100 (A)"]++;
+    else if (r.finalScore >= 80) rangeBuckets["80 - 89 (B)"]++;
+    else if (r.finalScore >= kktp) rangeBuckets[`${kktp} - 79 (C)`]++;
+    else rangeBuckets[`< ${kktp} (D)`]++;
+
+    return `<tr>
+      <td class="center">${r.absen}</td>
+      <td class="bold">${soalEscapeHtml(r.name)}</td>
+      <td class="center">${r.breakdown.PG}</td>
+      <td class="center">${r.breakdown.PGK}</td>
+      <td class="center">${r.breakdown.Menjodohkan}</td>
+      <td class="center">${r.breakdown.Isian}</td>
+      <td class="center">${r.breakdown.Uraian}</td>
+      <td class="center">${r.rawTotal.toFixed(1)} / ${r.maxTotal}</td>
+      <td class="center bold">${r.finalScore.toFixed(2)}</td>
+      <td class="center bold">#${r.rank}</td>
+      <td class="center">${soalGetPredikat(r.finalScore, kktp)}</td>
+      <td class="center"><span class="badge ${isTuntas ? "badge-tuntas" : "badge-tidak"}">${isTuntas ? "TUNTAS" : "BELUM TUNTAS"}</span></td>
+      <td class="center">${isTuntas ? "Pengayaan" : "Remedial"}</td>
+    </tr>`;
+  }).join("");
+
+  const avgClass = rows.length ? (sumFinal / rows.length).toFixed(2) : "0.00";
+  const pctTuntas = rows.length ? ((tuntasCount / rows.length) * 100).toFixed(1) : "0.0";
+  const maxClass = rows.length ? Math.max(...rows.map(r => r.finalScore)).toFixed(2) : "0.00";
+  const minClass = rows.length ? Math.min(...rows.map(r => r.finalScore)).toFixed(2) : "0.00";
 
   document.getElementById("hasil-stats-grid").innerHTML = `
-    <div class="stat-card"><div class="stat-lbl">Rata-Rata Kelas</div><div class="stat-val">${avg.toFixed(2)}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Nilai Tertinggi</div><div class="stat-val">${maxV.toFixed(2)}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Nilai Terendah</div><div class="stat-val">${minV.toFixed(2)}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Tuntas (&ge; ${kktp})</div><div class="stat-val">${tuntasCount} / ${n} (${pctTuntas.toFixed(1)}%)</div></div>
-  `;
-
-  const tbody = document.getElementById("tbody-hasil");
-  tbody.innerHTML = "";
-  displayList.forEach(row => {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td class="center">${row.absen}</td>
-      <td class="bold">${soalEscapeHtml(row.name)}</td>
-      <td class="center">${row.byType.PG.toFixed(1)}</td>
-      <td class="center">${row.byType.PGK.toFixed(1)}</td>
-      <td class="center">${row.byType.Menjodohkan.toFixed(1)}</td>
-      <td class="center">${row.byType.Isian.toFixed(1)}</td>
-      <td class="center">${row.byType.Uraian.toFixed(1)}</td>
-      <td class="center">${row.rawTotal.toFixed(1)}</td>
-      <td class="center bold">${row.finalScore.toFixed(2)}</td>
-      <td class="center bold">${row.rank}</td>
-      <td class="center">${row.predikat}</td>
-      <td class="center"><span class="badge ${row.status === 'TUNTAS' ? 'badge-tuntas' : 'badge-tidak'}">${row.status}</span></td>
-      <td class="center">${row.tindak}</td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  document.getElementById("tfoot-hasil").innerHTML = `
-    <tr style="background:#e6f4f1; font-weight:700;">
-      <td colspan="8" class="right">RATA-RATA NILAI AKHIR KELAS:</td>
-      <td class="center">${avg.toFixed(2)}</td>
-      <td colspan="4">Ketuntasan Klasikal: ${pctTuntas.toFixed(1)}% (KKTP &ge; ${kktp})</td>
-    </tr>
+    <div class="stat-card"><div class="stat-lbl">Rata-Rata Kelas</div><div class="stat-val">${avgClass}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Nilai Tertinggi / Terendah</div><div class="stat-val">${maxClass} / ${minClass}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Ketuntasan Klasikal (KKTP ${kktp})</div><div class="stat-val">${tuntasCount}/${rows.length} (${pctTuntas}%)</div></div>
   `;
 
   document.getElementById("tbody-rekap-kktp").innerHTML = `
-    <tr><td>Jumlah Peserta Didik</td><td class="center bold">${n} Siswa</td></tr>
-    <tr><td>Jumlah Tuntas (&ge; ${kktp})</td><td class="center bold" style="color:var(--success-text);">${tuntasCount} Siswa</td></tr>
-    <tr><td>Jumlah Tidak Tuntas (&lt; ${kktp})</td><td class="center bold" style="color:var(--danger-text);">${tidakCount} Siswa</td></tr>
-    <tr><td>Persentase Ketuntasan Klasikal</td><td class="center bold">${pctTuntas.toFixed(1)}%</td></tr>
+    <tr><td>Tuntas (≥ ${kktp})</td><td class="center bold">${tuntasCount} Siswa (${pctTuntas}%)</td></tr>
+    <tr><td>Belum Tuntas (< ${kktp})</td><td class="center bold">${rows.length - tuntasCount} Siswa</td></tr>
   `;
 
-  const rA = computed.filter(c => c.finalScore >= 90).length;
-  const rB = computed.filter(c => c.finalScore >= 80 && c.finalScore < 90).length;
-  const rC = computed.filter(c => c.finalScore >= kktp && c.finalScore < 80).length;
-  const rD = computed.filter(c => c.finalScore < kktp).length;
+  document.getElementById("tbody-rekap-rentang").innerHTML = Object.entries(rangeBuckets)
+    .map(([lbl, cnt]) => `<tr><td>${lbl}</td><td class="center bold">${cnt} Siswa</td></tr>`).join("");
 
-  document.getElementById("tbody-rekap-rentang").innerHTML = `
-    <tr><td>90 – 100 (Sangat Baik / A)</td><td class="center bold">${rA} Siswa</td></tr>
-    <tr><td>80 – 89 (Baik / B)</td><td class="center bold">${rB} Siswa</td></tr>
-    <tr><td>${kktp} – 79 (Cukup / C)</td><td class="center bold">${rC} Siswa</td></tr>
-    <tr><td>&lt; ${kktp} (Perlu Bimbingan / D)</td><td class="center bold">${rD} Siswa</td></tr>
-  `;
-
-  document.getElementById("print-sub-hasil").textContent =
-    `${soalAppState.meta.sekolah} • Mata Pelajaran: ${soalAppState.meta.mapel} • ${soalAppState.meta.kelas} • ${soalAppState.meta.kurikulum}`;
   document.getElementById("sig-tanggal").textContent = soalAppState.meta.tanggal;
   document.getElementById("sig-guru").textContent = soalAppState.meta.guru;
   document.getElementById("sig-nip").textContent = `NIP. ${soalAppState.meta.nip}`;
+  document.getElementById("print-sub-hasil").textContent =
+    `${soalAppState.meta.sekolah} • Mapel: ${soalAppState.meta.mapel} • ${soalAppState.meta.kelas}`;
 }
 
-// ==================== TAB 4: ANALISIS BUTIR SOAL ====================
-function soalPearsonCorrelation(x, y) {
-  const n = x.length;
-  if (n < 2) return 0;
-  const meanX = x.reduce((a, b) => a + b, 0) / n;
-  const meanY = y.reduce((a, b) => a + b, 0) / n;
-  let num = 0, denX = 0, denY = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = x[i] - meanX;
-    const dy = y[i] - meanY;
-    num += dx * dy;
-    denX += dx * dx;
-    denY += dy * dy;
-  }
-  const den = Math.sqrt(denX * denY);
-  return den === 0 ? 0 : num / den;
-}
-
-function soalRenderAnalisisTab() {
-  const { computed } = soalComputeAllStudents();
-  const totalScores = computed.map(c => c.rawTotal);
+// ==================== ANALISIS BUTIR SOAL (P & D) ====================
+function soalRenderItemAnalysisTab() {
   const tbody = document.getElementById("tbody-analisis");
-  tbody.innerHTML = "";
+  if (!tbody) return;
 
-  let easyC = 0, medC = 0, hardC = 0, acceptedC = 0, reviseC = 0, rejectC = 0;
+  const studentScores = soalAppState.students.map(st => ({
+    st,
+    total: soalComputeStudentSummary(st).rawTotal
+  })).sort((a, b) => b.total - a.total);
 
-  soalAppState.questions.forEach((q, qIdx) => {
-    const itemScores = computed.map(c => c.itemScores[qIdx]);
-    const avgItem = itemScores.length > 0 ? itemScores.reduce((a, b) => a + b, 0) / itemScores.length : 0;
+  const groupSize = Math.max(1, Math.round(studentScores.length * 0.27));
+  const upperGroup = studentScores.slice(0, groupSize);
+  const lowerGroup = studentScores.slice(-groupSize);
+
+  let validCount = 0;
+
+  tbody.innerHTML = soalAppState.questions.map((q, qIdx) => {
     const maxS = parseFloat(q.maxScore) || 1;
+    let sumItem = 0;
+    soalAppState.students.forEach(st => { sumItem += soalScoreItemForStudent(q, st.answers[qIdx]); });
+    const avgItem = soalAppState.students.length ? sumItem / soalAppState.students.length : 0;
     const pIdx = avgItem / maxS;
 
     let empCat = "Sedang";
-    if (pIdx > 0.70) { empCat = "Mudah"; easyC++; }
-    else if (pIdx < 0.30) { empCat = "Sukar"; hardC++; }
-    else { empCat = "Sedang"; medC++; }
+    if (pIdx > 0.7) empCat = "Mudah";
+    else if (pIdx < 0.3) empCat = "Sukar";
 
-    const dIdx = soalPearsonCorrelation(itemScores, totalScores);
-    let decision = "Ditolak / Ganti";
-    let badgeCls = "badge-tidak";
-    if (dIdx >= 0.30) { decision = "Diterima (Bank Soal)"; badgeCls = "badge-tuntas"; acceptedC++; }
-    else if (dIdx >= 0.20) { decision = "Direvisi"; badgeCls = "badge-warn"; reviseC++; }
-    else { rejectC++; }
+    const upperMean = upperGroup.reduce((s, u) => s + soalScoreItemForStudent(q, u.st.answers[qIdx]) / maxS, 0) / groupSize;
+    const lowerMean = lowerGroup.reduce((s, l) => s + soalScoreItemForStudent(q, l.st.answers[qIdx]) / maxS, 0) / groupSize;
+    const dIdx = upperMean - lowerMean;
 
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
+    let decision = "Diterima / Baik";
+    let badgeCls = "badge-tuntas";
+    if (dIdx >= 0.3) validCount++;
+    else if (dIdx >= 0.15) { decision = "Revisi Minor"; badgeCls = "badge-warn"; }
+    else { decision = "Ditolak / Revisi"; badgeCls = "badge-tidak"; }
+
+    return `<tr>
       <td class="center bold">${qIdx + 1}</td>
       <td class="center">${q.type}</td>
-      <td>${soalEscapeHtml(q.kbc || '-')}</td>
-      <td>${soalEscapeHtml(q.indicator || '-')}</td>
+      <td>${soalEscapeHtml(q.kbc || "-")}</td>
+      <td>${soalEscapeHtml(q.indicator || "-")}</td>
       <td class="center">${q.difficulty}</td>
       <td class="center">${maxS}</td>
       <td class="center">${avgItem.toFixed(2)}</td>
@@ -7546,157 +7370,102 @@ function soalRenderAnalisisTab() {
       <td class="center">${empCat}</td>
       <td class="center bold">${dIdx.toFixed(2)}</td>
       <td class="center"><span class="badge ${badgeCls}">${decision}</span></td>
-    `;
-    tbody.appendChild(tr);
-  });
+    </tr>`;
+  }).join("");
 
   document.getElementById("analisis-stats-grid").innerHTML = `
-    <div class="stat-card"><div class="stat-lbl">Kesukaran Empiris</div><div class="stat-val" style="font-size:1rem;">Mudah: ${easyC} | Sedang: ${medC} | Sukar: ${hardC}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Soal Layak (D &ge; 0,30)</div><div class="stat-val">${acceptedC} Butir</div></div>
-    <div class="stat-card"><div class="stat-lbl">Perlu Revisi</div><div class="stat-val">${reviseC} Butir</div></div>
-    <div class="stat-card"><div class="stat-lbl">Ditolak / Ganti</div><div class="stat-val">${rejectC} Butir</div></div>
+    <div class="stat-card"><div class="stat-lbl">Total Butir Dianalisis</div><div class="stat-val">${soalAppState.questions.length} Soal</div></div>
+    <div class="stat-card"><div class="stat-lbl">Butir Soal Baik (D ≥ 0.30)</div><div class="stat-val">${validCount} Soal</div></div>
   `;
-
   document.getElementById("print-sub-analisis").textContent =
-    `${soalAppState.meta.sekolah} • Mata Pelajaran: ${soalAppState.meta.mapel} • ${soalAppState.meta.kelas}`;
-}
-
-// ==================== EXPORT TO EXCEL (.XLSX) ====================
-function soalExportToExcel() {
-  if (!window.XLSX) return alert("Pustaka Excel belum termuat. Pastikan koneksi internet aktif saat pertama kali membuka.");
-  const { computed, kktp } = soalComputeAllStudents();
-  const wb = XLSX.utils.book_new();
-
-  const ws1Data = [
-    ["LAPORAN ANALISIS BUTIR SOAL & KETUNTASAN BELAJAR (KKTP)"],
-    ["Madrasah", soalAppState.meta.sekolah, "Wali Kelas / Guru", soalAppState.meta.guru],
-    ["Mata Pelajaran", soalAppState.meta.mapel, "NIP", soalAppState.meta.nip],
-    ["Kelas / Fase", soalAppState.meta.kelas, "Tanggal", soalAppState.meta.tanggal],
-    ["Kurikulum", soalAppState.meta.kurikulum, "Batas KKTP", kktp],
-    [],
-    ["No Soal", "Jenis Soal", "Kunci / Pedoman", "Skor Maks", "Kesukaran Kisi", "Nilai Kurikulum Cinta", "Indikator / Kisi-Kisi"]
-  ];
-  soalAppState.questions.forEach((q, idx) => {
-    ws1Data.push([idx + 1, q.type, q.key, q.maxScore, q.difficulty, q.kbc, q.indicator]);
-  });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws1Data), "1_Identitas_&_Kisi");
-
-  const ws2Data = [
-    ["No", "Nama Peserta Didik", "Skor PG", "Skor PGK", "Skor Menjodohkan", "Skor Isian", "Skor Uraian", "Skor Mentah", "Nilai Akhir", "Rank", "Predikat", "Status KKTP", "Tindak Lanjut"]
-  ];
-  computed.forEach(r => {
-    ws2Data.push([
-      r.absen, r.name, r.byType.PG, r.byType.PGK, r.byType.Menjodohkan,
-      r.byType.Isian, r.byType.Uraian, r.rawTotal, Number(r.finalScore.toFixed(2)),
-      r.rank, r.predikat, r.status, r.tindak
-    ]);
-  });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws2Data), "2_Hasil_Rank_KKTP");
-
-  const safeMapel = soalAppState.meta.mapel.replace(/[^a-zA-Z0-9]/g, "_");
-  XLSX.writeFile(wb, `Hasil_Analisis_${safeMapel}_MIM1_Slinga.xlsx`);
-}
-
-function soalSwitchTab(tabId, btn) {
-  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-  document.getElementById(tabId).classList.add("active");
-  btn.classList.add("active");
-
-  if (tabId === "tab-input") {
-    soalPopulateStudentDropdown();
-    if (soalAppState.inputMode === "card") soalRenderStudentCard();
-    else soalRenderMatrixTable();
-  } else if (tabId === "tab-hasil") soalRenderResultsTab();
-  else if (tabId === "tab-analisis") soalRenderAnalisisTab();
-}
-
-function soalPrintTarget(panelId) {
-  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("print-target"));
-  document.getElementById(panelId).classList.add("print-target");
-  window.print();
-}
-
-function soalPrintActiveReport() {
-  const activePanel = document.querySelector(".tab-panel.active");
-  if (activePanel && (activePanel.id === "tab-hasil" || activePanel.id === "tab-analisis")) soalPrintTarget(activePanel.id);
-  else { soalRenderResultsTab(); soalPrintTarget("tab-hasil"); }
+    `${soalAppState.meta.sekolah} • Mapel: ${soalAppState.meta.mapel} • ${soalAppState.meta.kelas}`;
 }
 
 function soalRecalculateAll() {
   soalSaveState();
   soalRenderQuestionsTable();
-  if (soalAppState.inputMode === "card") soalRenderStudentCard();
-  else soalRenderMatrixTable();
+  soalPopulateStudentSelect();
+  soalRenderStudentCard();
+  soalRenderMatrixTable();
   soalRenderResultsTab();
-  soalRenderAnalisisTab();
+  soalRenderItemAnalysisTab();
 }
 
-function soalEscapeHtml(str) {
-  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function soalPrintTarget(panelId) {
+  document.querySelectorAll("#soalAnalysisSuite .tab-panel").forEach(p => p.classList.remove("print-target"));
+  const target = document.getElementById(panelId);
+  if (target) target.classList.add("print-target");
+  window.print();
 }
 
-soalLoadState();
-soalPopulateStudentDropdown();
-soalRecalculateAll();
+function soalPrintActiveReport() {
+  const active = document.querySelector("#soalAnalysisSuite .tab-panel.active");
+  soalPrintTarget(active ? active.id : "tab-hasil");
+}
 
+function soalExportToExcel() {
+  const wb = XLSX.utils.book_new();
+  const kktp = parseFloat(document.getElementById("meta-kktp").value) || 70;
 
-        let soalIsInitialized = false;
-        function soalInitOrSync() {
-            const suite = document.getElementById('soalAnalysisSuite');
-            if (!suite) return;
-            if (!soalIsInitialized) {
-                if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
-                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-                }
-                soalLoadState();
-                // Sinkronkan nama siswa dari appState utama jika masih default
-                if (Array.isArray(appState.students) && appState.students.length > 0 && !localStorage.getItem('mim1_slinga_analisis_v1')) {
-                    soalAppState.students = appState.students.map((s, i) => ({
-                        id: i + 1,
-                        name: s.name,
-                        answers: {}
-                    }));
-                }
-                if (appState.settings && !localStorage.getItem('mim1_slinga_analisis_v1')) {
-                    soalAppState.meta.guru = appState.settings.teacherName || soalAppState.meta.guru;
-                }
-                soalPopulateStudentDropdown();
-                soalToggleInputMode(soalAppState.inputMode || 'card');
-                soalRecalculateAll();
-                soalIsInitialized = true;
-            } else {
-                soalRecalculateAll();
-            }
-        }
+  const hasilRows = soalAppState.students.map((st, idx) => {
+    const res = soalComputeStudentSummary(st);
+    return {
+      No: idx + 1,
+      Nama_Siswa: st.name,
+      PG: res.breakdown.PG,
+      PGK: res.breakdown.PGK,
+      Menjodohkan: res.breakdown.Menjodohkan,
+      Isian: res.breakdown.Isian,
+      Uraian: res.breakdown.Uraian,
+      Skor_Mentah: res.rawTotal,
+      Nilai_Akhir: Number(res.finalScore.toFixed(2)),
+      Status_KKTP: res.finalScore >= kktp ? "TUNTAS" : "BELUM TUNTAS"
+    };
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hasilRows), "Hasil_KKTP");
 
-        Object.assign(window, {
-            soalInitOrSync,
-            soalResetDefaultData,
-            soalSaveState,
-            soalRecalculateAll,
-            soalAddQuestionRow,
-            soalSetQuestionCountPrompt,
-            soalHandleKisiUpload,
-            soalToggleInputMode,
-            soalAddStudentRow,
-            soalPrevStudent,
-            soalNextStudent,
-            soalRenderStudentCard,
-            soalSetStudentPg,
-            soalToggleStudentPgk,
-            soalSetStudentManualScore,
-            soalUpdateStudentName,
-            soalUpdateMatrixAns,
-            soalUpdateQuestion,
-            soalRemoveQuestion,
-            soalRenderResultsTab,
-            soalPrintTarget,
-            soalPrintActiveReport,
-            soalExportToExcel,
-            soalSwitchTab
-        });
+  const kisiRows = soalAppState.questions.map((q, idx) => ({
+    No: idx + 1,
+    Jenis: q.type,
+    Kunci: q.key,
+    Skor_Maks: q.maxScore,
+    Kesukaran: q.difficulty,
+    Kurikulum_Cinta: q.kbc,
+    Indikator: q.indicator
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(kisiRows), "Kisi_Kisi_Kunci");
 
+  XLSX.writeFile(wb, `Analisis_Soal_${soalAppState.meta.mapel.replace(/\s+/g, "_")}_Kelas3.xlsx`);
+}
+
+window.soalInitOrSync = function () {
+  soalLoadState();
+  soalRecalculateAll();
+};
+
+Object.assign(window, {
+  soalSwitchTab,
+  soalSaveState,
+  soalRecalculateAll,
+  soalResetDefaultData,
+  soalHandleKisiUpload,
+  soalAddQuestionRow,
+  soalSetQuestionCountPrompt,
+  soalRemoveQuestion,
+  soalUpdateQuestionField,
+  soalToggleInputMode,
+  soalPrevStudent,
+  soalNextStudent,
+  soalAddStudentRow,
+  soalSetAnswer,
+  soalTogglePgkOption,
+  soalRenderStudentCard,
+  soalRenderMatrixTable,
+  soalRenderResultsTab,
+  soalPrintTarget,
+  soalPrintActiveReport,
+  soalExportToExcel
+});
     </script>
 </body>
 </html>
