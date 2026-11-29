@@ -4673,15 +4673,15 @@ H	S	H	H	H	..."
             if (t.includes('jodoh')) return 'Menjodohkan';
             if (t.includes('uraian') || t.includes('essay') || t.includes('esai')) return 'Uraian';
             if (t.includes('isian') || t.includes('singkat')) return 'Isian';
-            if (t.includes('pilihan ganda') || /pg/.test(t)) return 'PG';
+            if (t.includes('pilihan ganda') || / pg /.test(t)) return 'PG';
             return null;
         }
 
         function detectIaDifficultyFromText(txt) {
             const t = txt.toLowerCase();
-            if (t.includes('sukar') || t.includes('sulit') || t.includes('hots') || /c[456]/.test(t) || /l3/.test(t)) return 'Sukar';
-            if (t.includes('mudah') || /c1/.test(t) || /l1/.test(t)) return 'Mudah';
-            if (t.includes('sedang') || /c[23]/.test(t) || /l2/.test(t)) return 'Sedang';
+            if (t.includes('sukar') || t.includes('sulit') || t.includes('hots') || / c[456] /.test(t) || / l3 /.test(t)) return 'Sukar';
+            if (t.includes('mudah') || / c1 /.test(t) || / l1 /.test(t)) return 'Mudah';
+            if (t.includes('sedang') || / c[23] /.test(t) || / l2 /.test(t)) return 'Sedang';
             return null;
         }
 
@@ -4772,11 +4772,12 @@ H	S	H	H	H	..."
                     extractedItems = await parseIaXlsxKisi(file);
                 } else if (ext === 'docx') {
                     const txt = await extractTextFromDocxFile(file);
-                    extractedItems = parseIaLinesToKisi(txt.split(/?
+                    extractedItems = parseIaLinesToKisi(txt.split(/
+?
 /));
                 } else if (ext === 'pdf') {
                     const fullText = await extractTextFromPdfFile(file);
-                    const chunks = fullText.split(/(?=(?:[1-9]|[1-4][0-9]|50)\s*[\.\)]\s+[A-Za-z])/);
+                    const chunks = fullText.split(/(?= (?:[1-9]|[1-4][0-9]|50)\s*[\.\)]\s+[A-Za-z])/);
                     extractedItems = parseIaLinesToKisi(chunks);
                 } else {
                     throw new Error('Format file tidak didukung. Gunakan .xlsx, .docx, atau .pdf.');
