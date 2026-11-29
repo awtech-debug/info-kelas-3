@@ -2044,6 +2044,32 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
       </div>
     </h2>
 
+    <div class="no-print" style="margin:14px 0;padding:14px;border:1px solid #99f6e4;border-radius:10px;background:#f0fdfa;">
+      <div style="font-weight:800;color:#14453d;margin-bottom:4px;">Kirim Nilai Hasil Analisis ke Daftar Nilai Wali Kelas</div>
+      <div style="font-size:12px;color:#475569;margin-bottom:10px;">Pilih mata pelajaran, semester, dan kolom tujuan. Nilai yang dikirim adalah Nilai Akhir hasil analisis (skala 0–100).</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">Mata Pelajaran
+          <select id="soalTransferSubject" style="min-width:180px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">Semester
+          <select id="soalTransferSemester" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+            <option value="Ganjil">Semester Ganjil</option><option value="Genap">Semester Genap</option>
+          </select>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">Masukkan ke
+          <select id="soalTransferTarget" onchange="soalUpdateTransferTargetUI()" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+            <option value="task">Tugas/Ulangan</option><option value="asas">ASAS/ASAT</option>
+          </select>
+        </label>
+        <label id="soalTransferTaskWrap" style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">Kolom Tugas/Ulangan
+          <select id="soalTransferTaskIndex" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+            <option value="0">Tugas 1</option><option value="1">Tugas 2</option><option value="2">Tugas 3</option><option value="3">Tugas 4</option><option value="4">Tugas 5</option><option value="5">Tugas 6</option><option value="6">Tugas 7</option><option value="7">Tugas 8</option><option value="8">Tugas 9</option><option value="9">Tugas 10</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-primary" onclick="soalTransferAnalysisScores()">↗ Masukkan Nilai ke Tab Wali Kelas</button>
+      </div>
+      <div id="soalTransferStatus" style="font-size:11px;color:#475569;margin-top:8px;"></div>
+    </div>
     <div class="stats-grid" id="hasil-stats-grid"></div>
 
     <div class="table-wrap">
@@ -7408,8 +7434,71 @@ function soalAddStudentRow() {
   soalRecalculateAll();
 }
 
+// Transfer nilai hasil analisis ke buku nilai Wali Kelas.
+function soalInitTransferControls() {
+  const sel = document.getElementById("soalTransferSubject");
+  if (sel && sel.options.length === 0) {
+    sel.innerHTML = SUBJECTS_LIST.map(subj => `<option value="${soalEscapeHtml(subj)}">${soalEscapeHtml(subj)}</option>`).join("");
+    const detected = soalAppState.meta?.mapel;
+    if (detected && SUBJECTS_LIST.includes(detected)) sel.value = detected;
+  }
+  soalUpdateTransferTargetUI();
+}
+function soalUpdateTransferTargetUI() {
+  const target = document.getElementById("soalTransferTarget")?.value || "task";
+  const wrap = document.getElementById("soalTransferTaskWrap");
+  if (wrap) wrap.style.display = target === "task" ? "flex" : "none";
+}
+async function soalTransferAnalysisScores() {
+  const subject = document.getElementById("soalTransferSubject")?.value;
+  const semester = document.getElementById("soalTransferSemester")?.value || "Ganjil";
+  const target = document.getElementById("soalTransferTarget")?.value || "task";
+  const taskIndex = Number(document.getElementById("soalTransferTaskIndex")?.value || 0);
+  const statusEl = document.getElementById("soalTransferStatus");
+  if (!subject || !appState.students?.length) {
+    showToast("Data mata pelajaran atau siswa belum tersedia.", "error"); return;
+  }
+  const { computed } = soalComputeAllStudents();
+  const normalizeName = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const byName = new Map(appState.students.map(st => [normalizeName(st.name), st]));
+  const matched = computed.map(row => ({ row, student: byName.get(normalizeName(row.name)) })).filter(x => x.student);
+  if (!matched.length) {
+    showToast("Tidak ada nama siswa analisis yang cocok dengan data siswa Wali Kelas.", "error"); return;
+  }
+  const targetLabel = target === "asas" ? "ASAS/ASAT" : `Tugas ${taskIndex + 1}`;
+  const existing = matched.filter(({student}) => {
+    const rec = normalizeGradeRecord(student.grades?.[semester]?.[subject]);
+    return sanitizeZeroDefaultScore(target === "asas" ? rec.asas : rec.tasks[taskIndex]) > 0;
+  }).length;
+  const skipped = computed.length - matched.length;
+  const message = `Akan memasukkan nilai analisis ${soalAppState.meta?.mapel || ""} ke ${subject} (${semester}), kolom ${targetLabel}, untuk ${matched.length} siswa.${existing ? `\\n\\n${existing} nilai yang sudah terisi akan ditimpa.` : ""}${skipped ? `\\n\\n${skipped} siswa tidak ditemukan dan akan dilewati.` : ""}\\n\\nLanjutkan?`;
+  openCustomConfirm("Konfirmasi Pemindahan Nilai", message, async () => {
+    matched.forEach(({row, student}) => {
+      if (!student.grades) student.grades = createBlankGradesObject();
+      if (!student.grades[semester]) student.grades[semester] = {};
+      const rec = normalizeGradeRecord(student.grades[semester][subject]);
+      const score = Math.round((Number(row.finalScore) || 0) * 10) / 10;
+      if (target === "asas") rec.asas = score;
+      else rec.tasks[taskIndex] = score;
+      student.grades[semester][subject] = rec;
+    });
+    await pushAllStateToCloud();
+    if (typeof renderTeacherGradesTable === "function") {
+      const subjectSel = document.getElementById("teacherGradeSubjectSelect");
+      const semesterSel = document.getElementById("teacherGradeSemesterSelect");
+      if (subjectSel) subjectSel.value = subject;
+      if (semesterSel) semesterSel.value = semester;
+      renderTeacherGradesTable();
+    }
+    const msg = `${matched.length} nilai berhasil dimasukkan ke ${subject} (${semester}) — ${targetLabel}.${skipped ? ` ${skipped} siswa dilewati.` : ""}`;
+    if (statusEl) statusEl.textContent = msg;
+    showToast(msg, "success");
+  });
+}
+
 // ==================== TAB 3: LAPORAN HASIL ====================
 function soalRenderResultsTab() {
+  soalInitTransferControls();
   const { computed, kktp } = soalComputeAllStudents();
   const sortMode = document.getElementById("sort-hasil").value;
 
