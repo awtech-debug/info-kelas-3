@@ -937,7 +937,7 @@
                         <p class="text-xs text-slate-500">Presensi 13-07-2026 – 31-10-2026 otomatis terisi <strong>Hadir (H)</strong> (kecuali hari Minggu & libur). Ubah manual siswa yang <strong>S / I / A</strong> atau paste blok 1 bulan dari Excel.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <input id="teacherAttendanceDate" type="date" onchange="renderTeacherAttendanceTable()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
+                        <input id="teacherAttendanceDate" type="date" onchange="handleTeacherAttendanceDateChange(this.value)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
                         <span id="teacherAttendanceSelectedDateBadge" class="px-2.5 py-2 rounded-xl bg-mimblue-50 text-mimblue-800 border border-mimblue-200 text-xs font-mono font-bold"></span>
                         <button type="button" onclick="markAllPresentForDate()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Semua Hadir (H)</button>
                         <button type="button" onclick="applyHistoricalFullPresentJulyOct2026(true)" class="px-3.5 py-2 rounded-xl bg-mimblue-50 hover:bg-mimblue-100 text-mimblue-800 border border-mimblue-200 text-xs font-bold cursor-pointer">Isi Full H (13-07 s.d 31-10-2026)</button>
@@ -1322,9 +1322,17 @@ H	S	H	H	H	..."
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 rounded-2xl bg-mimblue-50/60 border border-mimblue-200">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key (Model: gemini-3.8-flash)</label>
-                        <input id="geminiUserApiKeyInput" type="password" onchange="saveGeminiUserApiKey()" placeholder="Tempel AIzaSy... (tersimpan lokal)" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono">
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-700">Gemini API Key & Model AI</label>
+                        <div class="flex gap-1.5">
+                            <input id="geminiUserApiKeyInput" type="password" onchange="saveGeminiUserApiKey()" placeholder="Tempel AIzaSy... (tersimpan lokal)" class="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono">
+                            <select id="geminiModelSelect" onchange="saveGeminiModelPreference()" title="Pilih Model Gemini (otomatis fallback jika tidak tersedia)" class="px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-[11px] font-bold text-mimblue-900">
+                                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                                <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                            </select>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Mata Pelajaran</label>
@@ -1452,6 +1460,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <input id="adminMonthlyRecapPicker" type="month" onchange="syncAttendanceMonthPickers(this.value)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer" title="Kosongkan tanggal pada blok tanda tangan untuk diisi manual">
+                                <input id="recapBlankSignDateCheckbox" type="checkbox" onchange="renderAdminMonthlyRecapTable()" class="rounded border-slate-300 text-mimblue-700">
+                                <span>Tgl TTD Kosong</span>
+                            </label>
                             <button type="button" onclick="exportElementToPNG('adminMonthlyRecapSheet', 'Rekap_Presensi_Bulanan')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">PNG</button>
                             <button type="button" onclick="exportElementToPDF('adminMonthlyRecapSheet', 'Rekap_Presensi_Bulanan')" class="px-3.5 py-2 rounded-xl bg-mimblue-700 hover:bg-mimblue-800 text-white text-xs font-bold cursor-pointer">PDF</button>
                         </div>
@@ -1578,7 +1590,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, getDocs, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
             window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -2051,6 +2063,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             const keyInput = document.getElementById('geminiUserApiKeyInput');
             if (keyInput && savedKey) keyInput.value = savedKey;
 
+            const savedModel = localStorage.getItem('mim1_gemini_model') || 'gemini-2.5-flash';
+            const modelSelect = document.getElementById('geminiModelSelect');
+            if (modelSelect) modelSelect.value = savedModel;
+
             initCloudSync();
         }
 
@@ -2196,10 +2212,20 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 }, { merge: true });
 
                 if (appState.students.length > 0 || hasReceivedCloudStudents) {
+                    const studentsColRef = collection(cloudDb, 'artifacts', appId, 'public', 'data', 'kelas3_students');
+                    const activeNisSet = new Set(appState.students.map(st => st.nis));
                     const writePromises = appState.students.map(st => {
                         const stRef = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'kelas3_students', st.nis);
                         return setDoc(stRef, st, { merge: true });
                     });
+                    try {
+                        const existingSnap = await getDocs(studentsColRef);
+                        existingSnap.forEach(docSnap => {
+                            if (!activeNisSet.has(docSnap.id)) {
+                                writePromises.push(deleteDoc(docSnap.ref));
+                            }
+                        });
+                    } catch (_) {}
                     await Promise.all(writePromises);
                 }
                 setCloudBadgeState('Cloud Tersinkron', true);
@@ -3823,12 +3849,20 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             showToast(`Draf ${docType} (${subj}) berhasil disusun!`, 'success');
         }
 
+        function saveGeminiModelPreference() {
+            const val = document.getElementById('geminiModelSelect')?.value || 'gemini-2.5-flash';
+            localStorage.setItem('mim1_gemini_model', val);
+        }
+
         async function generatePerangkatWithGeminiAI() {
             const apiKey = (document.getElementById('geminiUserApiKeyInput')?.value || localStorage.getItem('mim1_gemini_api_key') || '').trim();
             if (!apiKey) {
                 showToast('Masukkan Gemini API Key terlebih dahulu atau gunakan tombol Draf Terstruktur.', 'error');
                 return;
             }
+            const chosenModel = document.getElementById('geminiModelSelect')?.value || localStorage.getItem('mim1_gemini_model') || 'gemini-2.5-flash';
+            const candidateModels = Array.from(new Set([chosenModel, 'gemini-2.5-flash', 'gemini-2.0-flash']));
+
             const subj = document.getElementById('perangkatSubjectSelect')?.value || 'Matematika';
             const docType = document.getElementById('perangkatDocTypeSelect')?.value || 'Modul Ajar';
             const topic = (document.getElementById('perangkatTopicInput')?.value || '').trim() || `Materi Pokok ${subj}`;
@@ -3839,7 +3873,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 : null;
 
             const editor = document.getElementById('perangkatOutputEditor');
-            editor.value = 'Sedang menyusun perangkat pembelajaran dengan Gemini AI (gemini-3.8-flash)...';
+            editor.value = `Sedang menyusun perangkat pembelajaran dengan Gemini AI (${chosenModel})...`;
 
             const kbcLine = useKbc
                 ? 'Integrasikan nilai-nilai Kurikulum Berbasis Cinta (KBC) Kemenag secara alami dalam tujuan dan kegiatan pembelajaran.'
@@ -3848,35 +3882,51 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 ? `\nReferensi kutipan materi buku PDF (${selectedChapter.title}):\n${selectedChapter.excerpt.slice(0, 8000)}`
                 : '';
 
-            const prompt = `Buatkan ${docType} lengkap dan rapi dalam Bahasa Indonesia untuk siswa Kelas 3 MI (Fase B, 26 siswa, KKM 70) di MIM 1 Slinga pada mata pelajaran "${subj}" dengan topik "${topic}" (Tahun Pelajaran ${appState.settings.academicYear}, Wali Kelas: ${appState.settings.teacherName}). ${kbcLine} Susun dengan heading dan poin yang jelas, tanpa blok tanda tangan di akhir.${pdfContext}`;
+            const prompt = `Buatkan ${docType} lengkap dan rapi dalam Bahasa Indonesia untuk siswa Kelas 3 MI (Fase B, ${appState.students.length || 26} siswa, KKM ${appState.gradePolicy?.kktp || 70}) di MIM 1 Slinga pada mata pelajaran "${subj}" dengan topik "${topic}" (Tahun Pelajaran ${appState.settings.academicYear}, Wali Kelas: ${appState.settings.teacherName}). ${kbcLine} Susun dengan heading dan poin yang jelas, tanpa blok tanda tangan di akhir.${pdfContext}`;
 
-            try {
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }],
-                        generationConfig: { temperature: 0.4 }
-                    })
-                });
-                const rawText = await res.text();
-                let json = {};
-                try { json = JSON.parse(rawText); } catch (_) { json = { error: { message: `HTTP ${res.status}` } }; }
-                if (!res.ok || json.error) {
-                    throw new Error(json?.error?.message || `HTTP ${res.status}`);
-                }
-                const textOut = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                if (!textOut) {
-                    editor.value = '';
-                    showToast('Respons AI kosong. Periksa API Key atau akses model gemini-3.8-flash.', 'error');
+            let lastError = null;
+            for (const modelSlug of candidateModels) {
+                try {
+                    editor.value = `Sedang menyusun perangkat pembelajaran dengan Gemini AI (${modelSlug})...`;
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelSlug)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: { temperature: 0.4 }
+                        })
+                    });
+                    const rawText = await res.text();
+                    let json = {};
+                    try { json = JSON.parse(rawText); } catch (_) { json = { error: { message: `HTTP ${res.status}` } }; }
+                    if (!res.ok || json.error) {
+                        const errMsg = json?.error?.message || `HTTP ${res.status}`;
+                        lastError = new Error(errMsg);
+                        if (res.status === 404 || /not found|not supported/i.test(errMsg)) {
+                            continue;
+                        }
+                        throw lastError;
+                    }
+                    const textOut = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                    if (!textOut) {
+                        lastError = new Error(`Respons AI kosong dari ${modelSlug}.`);
+                        continue;
+                    }
+                    editor.value = textOut;
+                    const modelSelect = document.getElementById('geminiModelSelect');
+                    if (modelSelect && modelSelect.value !== modelSlug) {
+                        modelSelect.value = modelSlug;
+                        saveGeminiModelPreference();
+                    }
+                    showToast(`${docType} berhasil digenerate dengan ${modelSlug}!`, 'success');
                     return;
+                } catch (e) {
+                    lastError = e;
+                    break;
                 }
-                editor.value = textOut;
-                showToast(`${docType} berhasil digenerate dengan gemini-3.8-flash!`, 'success');
-            } catch (e) {
-                editor.value = '';
-                showToast(`Gagal generate AI: ${e.message}`, 'error');
             }
+            editor.value = '';
+            showToast(`Gagal generate AI: ${lastError ? lastError.message : 'Terjadi kesalahan'}`, 'error');
         }
 
         function createQrPngBytesSync(payloadText) {
@@ -4760,6 +4810,19 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             return names[idx];
         }
 
+        function handleTeacherAttendanceDateChange(newDateStr) {
+            if (newDateStr && /^\d{4}-\d{2}-\d{2}$/.test(newDateStr)) {
+                const newYm = newDateStr.slice(0, 7);
+                const tplPicker = document.getElementById('attendanceTemplateMonthPicker');
+                const recapPicker = document.getElementById('adminMonthlyRecapPicker');
+                if (tplPicker && tplPicker.value !== newYm) tplPicker.value = newYm;
+                if (recapPicker && recapPicker.value !== newYm) recapPicker.value = newYm;
+                updateAttendanceMonthInfoBadge(newYm);
+                renderAdminMonthlyRecapTable();
+            }
+            renderTeacherAttendanceTable();
+        }
+
         function getActiveAttendanceYearMonth() {
             const tplVal = document.getElementById('attendanceTemplateMonthPicker')?.value;
             if (tplVal && /^\d{4}-\d{2}$/.test(tplVal)) return tplVal;
@@ -4815,9 +4878,13 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             const dateStr = dateInput.value || new Date().toISOString().split('T')[0];
             const ym = dateStr.slice(0, 7);
             const tplPicker = document.getElementById('attendanceTemplateMonthPicker');
+            const recapPicker = document.getElementById('adminMonthlyRecapPicker');
             if (tplPicker && tplPicker.value !== ym) {
                 tplPicker.value = ym;
                 updateAttendanceMonthInfoBadge(ym);
+            }
+            if (recapPicker && recapPicker.value !== ym) {
+                recapPicker.value = ym;
             }
 
             const dateBadge = document.getElementById('teacherAttendanceSelectedDateBadge');
@@ -5620,7 +5687,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             document.getElementById('recapSummaryMale').textContent = maleCount;
             document.getElementById('recapSummaryFemale').textContent = femaleCount;
 
-            const recapSignDateText = getLastEffectiveWorkDateTextForMonth(ym);
+            const useBlankRecapDate = Boolean(document.getElementById('recapBlankSignDateCheckbox')?.checked);
+            const recapSignDateText = useBlankRecapDate
+                ? '.................... 20....'
+                : getLastEffectiveWorkDateTextForMonth(ym);
             renderDualElectronicSignatureBlock(
                 'adminMonthlySignatureBlock',
                 recapSignDateText,
