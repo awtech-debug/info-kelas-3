@@ -2046,7 +2046,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
 
     <div class="no-print" style="margin:14px 0;padding:14px;border:1px solid #99f6e4;border-radius:10px;background:#f0fdfa;">
       <div style="font-weight:800;color:#14453d;margin-bottom:4px;">Kirim Nilai Hasil Analisis ke Daftar Nilai Wali Kelas</div>
-      <div style="font-size:12px;color:#475569;margin-bottom:10px;">Pilih mata pelajaran, semester, dan kolom tujuan. Nilai yang dikirim adalah Nilai Akhir hasil analisis (skala 0–100).</div>
+      <div style="font-size:12px;color:#475569;margin-bottom:10px;">Pilih mata pelajaran, semester, dan kolom tujuan. Nilai akan masuk ke sumber data yang sama dengan Input Nilai 12 Mapel dan otomatis terbaca pada Legger Tugas atau Legger ASAS/ASAT. Setelah memindahkan nilai, tekan Simpan untuk menyimpan ke cloud.</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;">
         <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">Mata Pelajaran
           <select id="soalTransferSubject" style="min-width:180px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"></select>
@@ -2066,7 +2066,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             <option value="0">Tugas 1</option><option value="1">Tugas 2</option><option value="2">Tugas 3</option><option value="3">Tugas 4</option><option value="4">Tugas 5</option><option value="5">Tugas 6</option><option value="6">Tugas 7</option><option value="7">Tugas 8</option><option value="8">Tugas 9</option><option value="9">Tugas 10</option>
           </select>
         </label>
-        <button type="button" class="btn btn-primary" onclick="soalTransferAnalysisScores()">↗ Masukkan Nilai ke Tab Wali Kelas</button>
+        <button type="button" class="btn btn-primary" onclick="soalTransferAnalysisScores()">↗ Masukkan ke Input Nilai 12 Mapel</button>
+        <button type="button" class="btn btn-primary" style="background:#15803d;border-color:#15803d;" onclick="soalSaveTransferredScores()">💾 Simpan</button>
       </div>
       <div id="soalTransferStatus" style="font-size:11px;color:#475569;margin-top:8px;"></div>
     </div>
@@ -7482,7 +7483,7 @@ async function soalTransferAnalysisScores() {
       else rec.tasks[taskIndex] = score;
       student.grades[semester][subject] = rec;
     });
-    await pushAllStateToCloud();
+    // Data ditulis ke appState.students.grades: sumber tunggal untuk Input Nilai 12 Mapel dan Legger.
     if (typeof renderTeacherGradesTable === "function") {
       const subjectSel = document.getElementById("teacherGradeSubjectSelect");
       const semesterSel = document.getElementById("teacherGradeSemesterSelect");
@@ -7490,10 +7491,27 @@ async function soalTransferAnalysisScores() {
       if (semesterSel) semesterSel.value = semester;
       renderTeacherGradesTable();
     }
-    const msg = `${matched.length} nilai berhasil dimasukkan ke ${subject} (${semester}) — ${targetLabel}.${skipped ? ` ${skipped} siswa dilewati.` : ""}`;
+    const leggerSem = document.getElementById("leggerSemesterSelect");
+    if (leggerSem) leggerSem.value = semester;
+    if (typeof renderLeggerView === "function") renderLeggerView();
+    const leggerTargetTab = document.getElementById(target === "asas" ? "leggerSubTab-asas" : "leggerSubTab-tugas");
+    if (leggerTargetTab && typeof switchLeggerSubTab === "function") switchLeggerSubTab(target === "asas" ? "asas" : "tugas");
+    const msg = `${matched.length} nilai sudah dimasukkan ke Input Nilai 12 Mapel dan Legger ${targetLabel} (${subject}, ${semester}).${skipped ? ` ${skipped} siswa dilewati.` : ""} Klik Simpan untuk menyimpan perubahan.`;
     if (statusEl) statusEl.textContent = msg;
-    showToast(msg, "success");
+    showToast("Nilai berhasil dimasukkan. Tekan Simpan untuk menyimpan ke cloud.", "success");
   });
+}
+
+async function soalSaveTransferredScores() {
+  const statusEl = document.getElementById("soalTransferStatus");
+  try {
+    await pushAllStateToCloud();
+    const msg = "Perubahan nilai berhasil disimpan ke cloud. Data sudah tersambung dengan Input Nilai 12 Mapel dan Legger.";
+    if (statusEl) statusEl.textContent = msg;
+    showToast("Nilai hasil analisis berhasil disimpan!", "success");
+  } catch (err) {
+    showToast("Gagal menyimpan nilai. Periksa koneksi internet lalu coba lagi.", "error");
+  }
 }
 
 // ==================== TAB 3: LAPORAN HASIL ====================
