@@ -1882,7 +1882,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         <div id="tab-kisi" class="tab-panel active">
     <h2 class="section-title">
       <span>A. Identitas Madrasah, Mata Pelajaran &amp; Parameter</span>
-      <button class="btn btn-outline btn-sm" onclick="soalResetDefaultData()">🔄 Reset Contoh Awal</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="soalSaveNow()">💾 Simpan Data, Kisi-Kisi &amp; Kunci</button>
+        <button class="btn btn-outline btn-sm" onclick="soalResetDefaultData()">🔄 Reset Contoh Awal</button>
+      </div>
     </h2>
 
     <div class="form-grid">
@@ -1995,6 +1998,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
         <button class="btn btn-outline btn-sm" id="btn-mode-card" onclick="soalToggleInputMode('card')">📱 Mode Kartu HP (Per Siswa)</button>
         <button class="btn btn-primary btn-sm" id="btn-mode-table" onclick="soalToggleInputMode('table')">📊 Mode Tabel Matriks</button>
         <button class="btn btn-outline btn-sm" onclick="soalAddStudentRow()">+ Tambah Siswa</button>
+        <button class="btn btn-primary btn-sm" onclick="soalSaveNow()">💾 Simpan Jawaban Siswa</button>
       </div>
     </h2>
 
@@ -2061,7 +2065,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             <option value="task">Tugas/Ulangan</option><option value="asas">ASAS/ASAT</option>
           </select>
         </label>
-        <label id="soalTransferTaskWrap" style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">Kolom Tugas/Ulangan
+        <label id="soalTransferTaskWrap" style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">Kolom cadangan jika semua tugas penuh
           <select id="soalTransferTaskIndex" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
             <option value="0">Tugas 1</option><option value="1">Tugas 2</option><option value="2">Tugas 3</option><option value="3">Tugas 4</option><option value="4">Tugas 5</option><option value="5">Tugas 6</option><option value="6">Tugas 7</option><option value="7">Tugas 8</option><option value="8">Tugas 9</option><option value="9">Tugas 10</option>
           </select>
@@ -2703,6 +2707,31 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     if (Array.isArray(data.calendarEvents)) appState.calendarEvents = data.calendarEvents;
                     if (data.gradePolicy) appState.gradePolicy = Object.assign({}, appState.gradePolicy, data.gradePolicy);
                     if (data.itemAnalysis) appState.itemAnalysis = Object.assign({}, appState.itemAnalysis, data.itemAnalysis);
+                    if (data.soalAnalysisKktp && typeof soalAppState !== 'undefined') {
+                        const localState = soalAppState;
+                        const remoteState = data.soalAnalysisKktp;
+                        const hasAnswers = state => Array.isArray(state?.students) && state.students.some(st =>
+                            st.answers && Object.values(st.answers).some(v => String(v ?? '').trim() !== '')
+                        );
+                        const localHasAnswers = hasAnswers(localState);
+                        const remoteHasAnswers = hasAnswers(remoteState);
+                        const keepLocal = localHasAnswers && !remoteHasAnswers;
+                        const localIsNewer = localHasAnswers && remoteHasAnswers &&
+                            Number(localState.updatedAt || 0) > Number(remoteState.updatedAt || 0);
+                        if (keepLocal || localIsNewer) {
+                            // Jangan timpa jawaban yang baru diinput di HP tetapi belum pernah tersinkron.
+                            appState.soalAnalysisKktp = JSON.parse(JSON.stringify(localState));
+                            setTimeout(() => pushAllStateToCloud(), 500);
+                        } else {
+                            soalAppState = Object.assign({}, soalAppState, remoteState);
+                        }
+                        try { localStorage.setItem('mim1_slinga_analisis_v3', JSON.stringify(soalAppState)); } catch (_) {}
+                        if (typeof soalIsInitialized !== 'undefined' && soalIsInitialized) {
+                            soalSyncMetaToUI();
+                            soalPopulateStudentDropdown();
+                            soalRecalculateAll();
+                        }
+                    }
 
                     updateGlobalBrandingUI();
                     syncGradePolicyInputsUI();
@@ -2790,6 +2819,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     calendarEvents: appState.calendarEvents,
                     gradePolicy: appState.gradePolicy,
                     itemAnalysis: appState.itemAnalysis,
+                    soalAnalysisKktp: (typeof soalAppState !== 'undefined' ? soalAppState : null),
                     updatedAt: Date.now()
                 }, { merge: true });
 
@@ -6697,7 +6727,26 @@ function soalSaveState() {
   soalAppState.meta.nip = document.getElementById("meta-nip").value;
   soalAppState.meta.tanggal = document.getElementById("meta-tanggal").value;
   soalAppState.meta.kktp = parseFloat(document.getElementById("meta-kktp").value) || 70;
-  localStorage.setItem("mim1_slinga_analisis_v3", JSON.stringify(soalAppState));
+  soalAppState.updatedAt = Date.now();
+  try { localStorage.setItem("mim1_slinga_analisis_v3", JSON.stringify(soalAppState)); } catch (e) {}
+  if (typeof appState !== "undefined") {
+    appState.soalAnalysisKktp = JSON.parse(JSON.stringify(soalAppState));
+    if (typeof saveDatabase === "function") saveDatabase();
+  }
+}
+
+async function soalSaveNow() {
+  soalSaveState();
+  try {
+    if (typeof cloudDb !== "undefined" && cloudDb && typeof cloudUser !== "undefined" && cloudUser) {
+      await pushAllStateToCloud();
+      showToast("Data Analisis Soal & KKTP berhasil disimpan ke cloud. Data dapat dibuka dari HP maupun laptop.", "success");
+    } else {
+      showToast("Data tersimpan di perangkat ini. Cloud belum terhubung; periksa koneksi lalu coba Simpan lagi agar tersinkron ke perangkat lain.", "warning");
+    }
+  } catch (err) {
+    showToast("Gagal menyimpan ke cloud. Periksa koneksi internet lalu coba lagi.", "error");
+  }
 }
 
 function soalSyncMetaToUI() {
@@ -6719,6 +6768,7 @@ function soalResetDefaultData() {
   document.getElementById("upload-status").textContent = "";
   document.getElementById("kisi-analysis-summary").innerHTML = "";
   soalRecalculateAll();
+  soalSaveState();
 }
 
 // ==================== SMART KISI-KISI PARSER (DOCX, PDF, XLSX) ====================
@@ -7224,6 +7274,7 @@ function soalRenderQuestionsTable() {
 function soalUpdateQuestion(idx, field, val) {
   soalAppState.questions[idx][field] = val;
   soalRecalculateAll();
+  soalSaveState();
 }
 
 function soalAddQuestionRow() {
@@ -7356,6 +7407,7 @@ function soalSetStudentPg(qIdx, opt) {
   const st = soalAppState.students[soalAppState.currentStudentIdx];
   st.answers[qIdx] = (st.answers[qIdx] === opt) ? "" : opt;
   soalRecalculateAll();
+  soalSaveState();
 }
 
 function soalToggleStudentPgk(qIdx, opt) {
@@ -7365,12 +7417,14 @@ function soalToggleStudentPgk(qIdx, opt) {
   else arr.push(opt);
   st.answers[qIdx] = arr.join(",");
   soalRecalculateAll();
+  soalSaveState();
 }
 
 function soalSetStudentManualScore(qIdx, val) {
   const st = soalAppState.students[soalAppState.currentStudentIdx];
   st.answers[qIdx] = val;
   soalRecalculateAll();
+  soalSaveState();
 }
 
 function soalUpdateCardLiveScore() {
@@ -7427,12 +7481,14 @@ function soalUpdateStudentName(sIdx, val) {
 function soalUpdateMatrixAns(sIdx, qIdx, val) {
   soalAppState.students[sIdx].answers[qIdx] = val;
   soalRecalculateAll();
+  soalSaveState();
 }
 
 function soalAddStudentRow() {
   soalAppState.students.push({ id: soalAppState.students.length + 1, name: `Siswa Baru ${soalAppState.students.length + 1}`, answers: {} });
   soalPopulateStudentDropdown();
   soalRecalculateAll();
+  soalSaveState();
 }
 
 // Transfer nilai hasil analisis ke buku nilai Wali Kelas.
@@ -7454,7 +7510,7 @@ async function soalTransferAnalysisScores() {
   const subject = document.getElementById("soalTransferSubject")?.value;
   const semester = document.getElementById("soalTransferSemester")?.value || "Ganjil";
   const target = document.getElementById("soalTransferTarget")?.value || "task";
-  const taskIndex = Number(document.getElementById("soalTransferTaskIndex")?.value || 0);
+  const selectedTaskIndex = Number(document.getElementById("soalTransferTaskIndex")?.value || 0);
   const statusEl = document.getElementById("soalTransferStatus");
   if (!subject || !appState.students?.length) {
     showToast("Data mata pelajaran atau siswa belum tersedia.", "error"); return;
@@ -7466,21 +7522,28 @@ async function soalTransferAnalysisScores() {
   if (!matched.length) {
     showToast("Tidak ada nama siswa analisis yang cocok dengan data siswa Wali Kelas.", "error"); return;
   }
-  const targetLabel = target === "asas" ? "ASAS/ASAT" : `Tugas ${taskIndex + 1}`;
-  const existing = matched.filter(({student}) => {
+  const targetLabel = target === "asas" ? "ASAS/ASAT" : "Tugas kosong berikutnya";
+  const existing = target === "asas" ? matched.filter(({student}) => {
     const rec = normalizeGradeRecord(student.grades?.[semester]?.[subject]);
-    return sanitizeZeroDefaultScore(target === "asas" ? rec.asas : rec.tasks[taskIndex]) > 0;
-  }).length;
+    return sanitizeZeroDefaultScore(rec.asas) > 0;
+  }).length : 0;
   const skipped = computed.length - matched.length;
   const message = `Akan memasukkan nilai analisis ${soalAppState.meta?.mapel || ""} ke ${subject} (${semester}), kolom ${targetLabel}, untuk ${matched.length} siswa.${existing ? `\\n\\n${existing} nilai yang sudah terisi akan ditimpa.` : ""}${skipped ? `\\n\\n${skipped} siswa tidak ditemukan dan akan dilewati.` : ""}\\n\\nLanjutkan?`;
   openCustomConfirm("Konfirmasi Pemindahan Nilai", message, async () => {
+    let fullTaskSkipped = 0;
     matched.forEach(({row, student}) => {
       if (!student.grades) student.grades = createBlankGradesObject();
       if (!student.grades[semester]) student.grades[semester] = {};
       const rec = normalizeGradeRecord(student.grades[semester][subject]);
       const score = Math.round((Number(row.finalScore) || 0) * 10) / 10;
-      if (target === "asas") rec.asas = score;
-      else rec.tasks[taskIndex] = score;
+      if (target === "asas") {
+        rec.asas = score;
+      } else {
+        // Cari kolom tugas pertama yang masih kosong (0/null), jangan menimpa nilai yang sudah ada.
+        const emptyIndex = rec.tasks.findIndex(v => sanitizeZeroDefaultScore(v) === 0);
+        if (emptyIndex < 0) { fullTaskSkipped++; return; }
+        rec.tasks[emptyIndex] = score;
+      }
       student.grades[semester][subject] = rec;
     });
     // Data ditulis ke appState.students.grades: sumber tunggal untuk Input Nilai 12 Mapel dan Legger.
@@ -7496,9 +7559,11 @@ async function soalTransferAnalysisScores() {
     if (typeof renderLeggerView === "function") renderLeggerView();
     const leggerTargetTab = document.getElementById(target === "asas" ? "leggerSubTab-asas" : "leggerSubTab-tugas");
     if (leggerTargetTab && typeof switchLeggerSubTab === "function") switchLeggerSubTab(target === "asas" ? "asas" : "tugas");
-    const msg = `${matched.length} nilai sudah dimasukkan ke Input Nilai 12 Mapel dan Legger ${targetLabel} (${subject}, ${semester}).${skipped ? ` ${skipped} siswa dilewati.` : ""} Klik Simpan untuk menyimpan perubahan.`;
+    saveDatabase();
+    const actuallyInserted = matched.length - fullTaskSkipped;
+    const msg = `${actuallyInserted} nilai sudah dimasukkan ke Input Nilai 12 Mapel dan Legger ${targetLabel} (${subject}, ${semester}).${skipped ? ` ${skipped} siswa tidak ditemukan.` : ""}${fullTaskSkipped ? ` ${fullTaskSkipped} siswa dilewati karena seluruh kolom tugas sudah terisi.` : ""} Perubahan sedang disinkronkan ke cloud.`;
     if (statusEl) statusEl.textContent = msg;
-    showToast("Nilai berhasil dimasukkan. Tekan Simpan untuk menyimpan ke cloud.", "success");
+    showToast("Nilai berhasil dimasukkan dan disimpan ke antrean sinkronisasi cloud.", "success");
   });
 }
 
