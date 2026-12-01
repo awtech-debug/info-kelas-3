@@ -1366,37 +1366,49 @@ H	S	H	H	H	..."
                     </p>
                 </div>
 
-                <!-- Excel Grade Actions -->
+                <!-- Template dan Paste Nilai Harian dipisah dari ASAS/ASAT -->
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                    <section class="p-4 sm:p-5 rounded-2xl bg-mimblue-50/70 border border-mimblue-200 space-y-3">
+                        <div>
+                            <h4 class="text-sm font-extrabold text-mimblue-900">Nilai Harian / Tugas</h4>
+                            <p class="text-[11px] text-mimblue-800">Khusus Tugas 1–10. Template dan paste ini tidak mengubah nilai ASAS/ASAT.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="downloadTaskGradesTemplateXls()" class="px-3 py-2 rounded-xl bg-mimblue-700 text-white text-xs font-bold">Unduh Template Tugas (.xlsx)</button>
+                            <label class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Impor Tugas Excel<input type="file" accept=".xlsx,.xls" onchange="handleImportGradesXls(event,'tasks')" class="hidden"></label>
+                        </div>
+                        <textarea id="taskGradesPasteArea" rows="4" placeholder="Paste 1–10 kolom nilai Tugas (T1 sampai T10), satu baris untuk setiap siswa.
+85	90	88	0	0	0	0	0	0	0
+80	85	82	0	0	0	0	0	0	0" class="w-full px-3.5 py-2.5 bg-white border border-mimblue-300 rounded-xl text-xs font-mono"></textarea>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="clearGradesPasteBox('taskGradesPasteArea')" class="px-3 py-2 rounded-xl bg-white border border-mimblue-200 text-slate-700 text-xs font-bold">Kosongkan</button>
+                            <button type="button" onclick="applyPastedTaskGradesBlock()" class="px-4 py-2 rounded-xl bg-mimblue-700 text-white text-xs font-bold">Terapkan Nilai Harian</button>
+                        </div>
+                    </section>
+                    <section class="p-4 sm:p-5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3">
+                        <div>
+                            <h4 class="text-sm font-extrabold text-amber-900">Nilai ASAS / ASAT</h4>
+                            <p class="text-[11px] text-amber-800">Khusus satu kolom nilai ASAS/ASAT. Tidak mengubah Tugas 1–10.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="downloadAsasGradesTemplateXls()" class="px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Unduh Template ASAS/ASAT (.xlsx)</button>
+                            <label class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Impor ASAS/ASAT Excel<input type="file" accept=".xlsx,.xls" onchange="handleImportGradesXls(event,'asas')" class="hidden"></label>
+                        </div>
+                        <textarea id="asasGradesPasteArea" rows="4" placeholder="Paste satu kolom nilai ASAS/ASAT, satu baris untuk setiap siswa.
+92
+88
+90" class="w-full px-3.5 py-2.5 bg-white border border-amber-300 rounded-xl text-xs font-mono"></textarea>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="clearGradesPasteBox('asasGradesPasteArea')" class="px-3 py-2 rounded-xl bg-white border border-amber-200 text-slate-700 text-xs font-bold">Kosongkan</button>
+                            <button type="button" onclick="applyPastedAsasGradesBlock()" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Terapkan Nilai ASAS/ASAT</button>
+                        </div>
+                    </section>
+                </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="downloadGradesTemplateXls()" class="px-3 py-2 rounded-xl bg-mimblue-700 hover:bg-mimblue-800 text-white text-xs font-bold cursor-pointer">Unduh Template Nilai (.xlsx)</button>
-                        <label class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                            Impor Nilai Excel
-                            <input type="file" accept=".xlsx,.xls" onchange="handleImportGradesXls(event)" class="hidden">
-                        </label>
+                        <label class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Impor Rekap Gabungan Excel<input type="file" accept=".xlsx,.xls" onchange="handleImportGradesXls(event,'both')" class="hidden"></label>
                     </div>
-                    <button type="button" onclick="exportAllSubjectsSummaryXls()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold cursor-pointer">Ekspor Rekap Semua Mapel (.xlsx)</button>
-                </div>
-
-                <!-- Direct Excel Copy-Paste Box for Grades -->
-                <div class="p-4 sm:p-5 rounded-2xl bg-mimblue-50/70 border border-mimblue-200 space-y-3">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                            <h4 class="text-xs sm:text-sm font-extrabold text-mimblue-900">Paste Langsung Nilai dari Excel untuk Seluruh Siswa (Mapel & Semester Aktif)</h4>
-                            <p class="text-[11px] text-mimblue-800">
-                                Copy blok angka nilai dari Excel berurutan per siswa (baris ke bawah): <strong>1–10 kolom Tugas (T1..T10)</strong>, atau <strong>11 kolom (T1..T10 + ASAS/ASAT)</strong>, atau <strong>12 kolom (+ Catatan)</strong>, lalu <kbd class="px-1.5 py-0.5 bg-white border border-mimblue-300 rounded text-[10px] font-mono">Ctrl+V</kbd>.
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <button type="button" onclick="clearGradesPasteBox()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-mimblue-200 text-xs font-bold cursor-pointer">Kosongkan Kotak</button>
-                            <button type="button" onclick="applyPastedGradesBlock()" class="px-4 py-2 rounded-xl bg-mimblue-700 hover:bg-mimblue-800 text-white text-xs font-bold cursor-pointer">Terapkan Nilai</button>
-                        </div>
-                    </div>
-                    <textarea id="gradesExcelPasteArea" rows="4"
-                        placeholder="Contoh paste dari Excel (dipisah Tab):
-85	90	88	0	0	0	0	0	0	0	92	Tuntas
-80	85	82	0	0	0	0	0	0	0	88	Baik"
-                        class="w-full px-3.5 py-2.5 bg-white border border-mimblue-300 rounded-xl text-xs font-mono text-slate-800 outline-none focus:border-mimblue-600"></textarea>
+                    <button type="button" onclick="exportAllSubjectsSummaryXls()" class="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-950 text-xs font-bold">Ekspor Rekap Semua Mapel (.xlsx)</button>
                 </div>
 
                 <!-- 10 Judul Tugas Box -->
@@ -6153,87 +6165,80 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             );
         }
 
-        function clearGradesPasteBox() {
-            const box = document.getElementById('gradesExcelPasteArea');
+        function clearGradesPasteBox(id) {
+            const box = document.getElementById(id || 'taskGradesPasteArea');
             if (box) box.value = '';
         }
 
-        function applyPastedGradesBlock() {
-            const rawText = document.getElementById('gradesExcelPasteArea')?.value || '';
-            const lines = rawText.split(/\r?\n/).filter(line => line.trim().length > 0);
-            if (lines.length === 0) {
-                showToast('Kotak paste nilai masih kosong. Silakan paste blok nilai dari Excel.', 'error');
-                return;
-            }
-
+        function applyPastedTaskGradesBlock() {
+            const rawText = document.getElementById('taskGradesPasteArea')?.value || '';
+            const lines = rawText.split(/\r?\n/).filter(line => line.trim());
+            if (!lines.length) return showToast('Kotak paste Nilai Harian masih kosong.', 'error');
             const subj = document.getElementById('teacherGradeSubjectSelect').value;
             const sem = document.getElementById('teacherGradeSemesterSelect').value;
-            let appliedStudents = 0;
-
-            lines.forEach((line, rowIdx) => {
-                const st = appState.students[rowIdx];
-                if (!st) return;
+            let applied = 0;
+            for (let rowIdx = 0; rowIdx < lines.length; rowIdx++) {
+                const st = appState.students[rowIdx]; if (!st) continue;
+                const cells = lines[rowIdx].split('\t');
+                if (cells.length > 10) return showToast('Paste Nilai Harian hanya boleh berisi maksimal 10 kolom Tugas (T1–T10). ASAS/ASAT memiliki kotak tersendiri.', 'error');
                 if (!st.grades) st.grades = createBlankGradesObject();
                 if (!st.grades[sem]) st.grades[sem] = {};
                 const rec = normalizeGradeRecord(st.grades[sem][subj]);
-
-                const cells = line.includes('\t') ? line.split('\t') : line.trim().split(/[\s,;]+/);
-                if (cells.length === 0) return;
-
-                if (cells.length <= 10) {
-                    for (let i = 0; i < cells.length; i++) {
-                        rec.tasks[i] = sanitizeZeroDefaultScore(cells[i]);
-                    }
-                } else {
-                    for (let i = 0; i < 10; i++) {
-                        rec.tasks[i] = sanitizeZeroDefaultScore(cells[i]);
-                    }
-                    rec.asas = sanitizeZeroDefaultScore(cells[10]);
-                    if (cells[11] !== undefined && String(cells[11]).trim() !== '') {
-                        rec.note = String(cells[11]).trim();
-                    }
-                }
-
-                st.grades[sem][subj] = rec;
-                appliedStudents++;
-            });
-
-            saveDatabase();
-            renderTeacherGradesTable();
-            showToast(`Berhasil menerapkan paste nilai untuk ${appliedStudents} siswa pada ${subj} (${sem})!`, 'success');
+                cells.forEach((v, i) => { if (String(v).trim() !== '') rec.tasks[i] = sanitizeZeroDefaultScore(v); });
+                st.grades[sem][subj] = rec; applied++;
+            }
+            saveDatabase(); renderTeacherGradesTable();
+            showToast(`Nilai Harian berhasil diterapkan untuk ${applied} siswa. Nilai ASAS/ASAT tetap terjaga.`, 'success');
         }
 
-        function downloadGradesTemplateXls() {
+        function applyPastedAsasGradesBlock() {
+            const rawText = document.getElementById('asasGradesPasteArea')?.value || '';
+            const lines = rawText.split(/\r?\n/).filter(line => line.trim());
+            if (!lines.length) return showToast('Kotak paste ASAS/ASAT masih kosong.', 'error');
+            const subj = document.getElementById('teacherGradeSubjectSelect').value;
+            const sem = document.getElementById('teacherGradeSemesterSelect').value;
+            let applied = 0;
+            for (let rowIdx = 0; rowIdx < lines.length; rowIdx++) {
+                const st = appState.students[rowIdx]; if (!st) continue;
+                const cells = lines[rowIdx].split('\t');
+                if (cells.length !== 1) return showToast('Paste ASAS/ASAT harus hanya satu kolom nilai. Gunakan kotak Nilai Harian untuk T1–T10.', 'error');
+                if (!st.grades) st.grades = createBlankGradesObject();
+                if (!st.grades[sem]) st.grades[sem] = {};
+                const rec = normalizeGradeRecord(st.grades[sem][subj]);
+                rec.asas = sanitizeZeroDefaultScore(cells[0]);
+                st.grades[sem][subj] = rec; applied++;
+            }
+            saveDatabase(); renderTeacherGradesTable(); renderTeacherAsasTable();
+            showToast(`Nilai ASAS/ASAT berhasil diterapkan untuk ${applied} siswa. Nilai Tugas tetap terjaga.`, 'success');
+        }
+
+        function downloadTaskGradesTemplateXls() {
             if (typeof XLSX === 'undefined') return;
             const subj = document.getElementById('teacherGradeSubjectSelect').value;
             const sem = document.getElementById('teacherGradeSemesterSelect').value;
-            const topics = appState.assignmentTopics?.[sem]?.[subj] || Array.from({ length: 10 }, (_, i) => `Judul Tugas ${i + 1}`);
-
-            const rows = appState.students.map((st, idx) => {
+            const topics = appState.assignmentTopics?.[sem]?.[subj] || Array.from({length:10},(_,i)=>`Tugas ${i+1}`);
+            const rows = appState.students.map((st,idx) => {
                 const rec = normalizeGradeRecord(st.grades?.[sem]?.[subj]);
-                const rowObj = {
-                    No: st.no || idx + 1,
-                    NIS: st.nis,
-                    Nama_Siswa: st.name
-                };
-                for (let t = 0; t < 10; t++) {
-                    rowObj[`Tugas_${t + 1} (${topics[t]})`] = sanitizeZeroDefaultScore(rec.tasks[t]);
-                }
-                rowObj['Rerata_Tugas_Murni'] = Number(computeTaskAverage(rec).toFixed(1));
-                rowObj['ASAS_ASAT'] = sanitizeZeroDefaultScore(rec.asas);
-                const fin = computeGradeFinalScore(rec);
-                rowObj['Nilai_Akhir_60_40'] = fin !== null ? Number(fin.toFixed(1)) : 0;
-                rowObj['Catatan'] = rec.note || '';
-                return rowObj;
+                const row = {No:st.no || idx+1, NIS:st.nis, Nama_Siswa:st.name};
+                for(let i=0;i<10;i++) row[`T${i+1}_${topics[i] || `Tugas ${i+1}`}`] = sanitizeZeroDefaultScore(rec.tasks[i]);
+                return row;
             });
-
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Template_Nilai');
-            XLSX.writeFile(wb, `Template_Nilai_${subj.replace(/\s+/g, '_')}_${sem}.xlsx`);
+            const ws=XLSX.utils.json_to_sheet(rows), wb=XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb,ws,'Nilai_Harian');
+            XLSX.writeFile(wb,`Template_Nilai_Harian_${subj.replace(/\s+/g,'_')}_${sem}.xlsx`);
         }
 
-        function handleImportGradesXls(event) {
+        function downloadAsasGradesTemplateXls() {
+            if (typeof XLSX === 'undefined') return;
+            const subj = document.getElementById('teacherGradeSubjectSelect').value;
+            const sem = document.getElementById('teacherGradeSemesterSelect').value;
+            const rows = appState.students.map((st,idx) => ({No:st.no || idx+1,NIS:st.nis,Nama_Siswa:st.name,ASAS_ASAT:sanitizeZeroDefaultScore(st.grades?.[sem]?.[subj] ? normalizeGradeRecord(st.grades[sem][subj]).asas : 0)}));
+            const ws=XLSX.utils.json_to_sheet(rows), wb=XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb,ws,'Nilai_ASAS_ASAT');
+            XLSX.writeFile(wb,`Template_ASAS_ASAT_${subj.replace(/\s+/g,'_')}_${sem}.xlsx`);
+        }
+
+        function handleImportGradesXls(event, importMode = 'both') {
             const file = event.target.files[0];
             if (!file || typeof XLSX === 'undefined') return;
             const subj = document.getElementById('teacherGradeSubjectSelect').value;
@@ -6260,22 +6265,25 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         if (!st.grades) st.grades = createBlankGradesObject();
                         if (!st.grades[sem]) st.grades[sem] = {};
 
-                        const taskKeys = Object.keys(r).filter(k => /^tugas[_\s]?\d+/i.test(k));
-                        const tasks = Array(10).fill(0);
-                        if (taskKeys.length > 0) {
-                            for (let t = 0; t < 10; t++) {
-                                const foundKey = Object.keys(r).find(k => new RegExp(`^tugas[_\s]?${t + 1}(\\b|\\s|\\()`, 'i').test(k));
-                                tasks[t] = foundKey ? sanitizeZeroDefaultScore(r[foundKey]) : 0;
+                        const rec = normalizeGradeRecord(st.grades[sem][subj]);
+                        const taskKeys = Object.keys(r).filter(k => /^(tugas|t)[_\s]?\d+/i.test(k));
+                        if (importMode !== 'asas') {
+                            if (taskKeys.length > 0) {
+                                taskKeys.forEach(k => {
+                                    const m = k.match(/^(?:tugas|t)[_\s]?(\d+)/i);
+                                    if (m) rec.tasks[Number(m[1]) - 1] = sanitizeZeroDefaultScore(r[k]);
+                                });
+                            } else if (importMode === 'both') {
+                                if (r.Tugas !== undefined || r.tugas !== undefined) rec.tasks[0] = sanitizeZeroDefaultScore(r.Tugas ?? r.tugas);
+                                if (r.UTS !== undefined || r.uts !== undefined) rec.tasks[1] = sanitizeZeroDefaultScore(r.UTS ?? r.uts);
                             }
-                        } else {
-                            tasks[0] = sanitizeZeroDefaultScore(r.Tugas ?? r.tugas);
-                            tasks[1] = sanitizeZeroDefaultScore(r.UTS ?? r.uts);
                         }
-
-                        const asasVal = sanitizeZeroDefaultScore(r.ASAS_ASAT ?? r.ASAS ?? r.ASAT ?? r.UAS ?? r.uas);
-                        const noteVal = String(r.Catatan ?? r.note ?? '').trim();
-
-                        st.grades[sem][subj] = { tasks, asas: asasVal, note: noteVal };
+                        if (importMode !== 'tasks') {
+                            const asasKey = Object.keys(r).find(k => /^(ASAS_ASAT|ASAS|ASAT|UAS)$/i.test(k));
+                            if (asasKey) rec.asas = sanitizeZeroDefaultScore(r[asasKey]);
+                        }
+                        if (importMode === 'both') rec.note = String(r.Catatan ?? r.note ?? rec.note ?? '').trim();
+                        st.grades[sem][subj] = rec;
                         count++;
                     });
 
@@ -6750,8 +6758,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             saveGradesManualAction,
             clearGradesManualAction,
             clearGradesPasteBox,
-            applyPastedGradesBlock,
-            downloadGradesTemplateXls,
+            applyPastedTaskGradesBlock,
+            applyPastedAsasGradesBlock,
+            downloadTaskGradesTemplateXls,
+            downloadAsasGradesTemplateXls,
             handleImportGradesXls,
             exportAllSubjectsSummaryXls,
             switchLeggerSubTab,
