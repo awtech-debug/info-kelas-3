@@ -2830,8 +2830,13 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     appState.students.forEach(s => { localByNis[s.nis] = s; });
 
                     const remoteList = [];
+                    // Simpan baseline berdasarkan dokumen CLOUD ASLI, bukan hasil gabungan
+                    // dengan data lokal. Jika baseline memakai hasil gabungan, nilai lokal
+                    // yang belum pernah terkirim akan keliru dianggap sudah tersinkron.
+                    const rawCloudBaseline = {};
                     querySnap.forEach(docItem => {
                         const rDoc = docItem.data();
+                        rawCloudBaseline[String(rDoc.nis || docItem.id)] = JSON.stringify(rDoc);
                         const lDoc = localByNis[rDoc.nis];
                         const mergedGrades = { Ganjil: {}, Genap: {} };
                         ['Ganjil', 'Genap'].forEach(sem => {
@@ -2848,7 +2853,12 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
 
                     const addedHistorical = ensureStudentsHistoricalAttendanceJulyOct2026(remoteList);
                     appState.students = remoteList;
-                    cloudStudentBaseline = Object.fromEntries(remoteList.map(st => [String(st.nis), JSON.stringify(st)]));
+                    cloudStudentBaseline = rawCloudBaseline;
+                    // Jika nilai lokal berbeda dari snapshot cloud, jangan buang. Jadwalkan
+                    // pengiriman setelah snapshot selesai diproses.
+                    const hasLocalPendingChanges = remoteList.some(st =>
+                        cloudStudentBaseline[String(st.nis)] !== JSON.stringify(st)
+                    );
                     try { localStorage.setItem('mim1_slinga_app_state_backup_v1', JSON.stringify({ savedAt: Date.now(), state: appState })); } catch (_) {}
 
                     updateGlobalBrandingUI();
@@ -2868,7 +2878,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     isApplyingRemoteSnapshot = false;
                     setCloudBadgeState('Cloud Tersinkron', true);
 
-                    if (addedHistorical) saveDatabase();
+                    if (addedHistorical || hasLocalPendingChanges) saveDatabase();
                 }, () => {
                     setCloudBadgeState('Gangguan Koneksi', false);
                 });
