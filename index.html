@@ -2968,9 +2968,13 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 setCloudBadgeState('Tersimpan Lokal — Cloud Offline', false);
                 return;
             }
+            // Autosinkron terpusat: semua perubahan yang memanggil saveDatabase()
+            // (termasuk input nilai dan paste) dikirim satu kali setelah jeda 500 ms.
+            // Hindari memanggil pushAllStateToCloud() lagi dari tiap handler nilai.
             clearTimeout(cloudSyncTimer);
             setCloudBadgeState('Menyimpan ke Cloud...', true);
             cloudSyncTimer = setTimeout(async () => {
+                cloudSyncTimer = null;
                 const ok = await pushAllStateToCloud();
                 if (!ok) setCloudBadgeState('Gagal Sinkron — Data Lokal Aman', false);
             }, 500);
@@ -6126,10 +6130,6 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             saveDatabase();
             renderTeacherGradesTable();
             if (teacherGradeMode === 'asas') renderTeacherAsasTable();
-            // Input nilai langsung harus ikut tersimpan ke cloud, bukan hanya lokal.
-            pushAllStateToCloud().then(ok => {
-                if (!ok) showToast('Nilai tersimpan di perangkat ini, tetapi belum masuk cloud. Tekan Simpan setelah koneksi pulih.', 'error');
-            });
         }
 
         async function saveGradesManualAction() {
@@ -6192,12 +6192,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 st.grades[sem][subj] = rec; applied++;
             }
             saveDatabase(); renderTeacherGradesTable();
-            const cloudOk = await pushAllStateToCloud();
-            if (cloudOk) showToast(`Nilai Harian berhasil diterapkan untuk ${applied} siswa dan tersimpan di cloud. Nilai ASAS/ASAT tetap terjaga.`, 'success');
-            else showToast(`Nilai Harian diterapkan untuk ${applied} siswa di perangkat ini, tetapi BELUM tersimpan di cloud. Tekan Simpan setelah koneksi pulih.`, 'error');
+            showToast(`Nilai Harian berhasil diterapkan untuk ${applied} siswa. Nilai ASAS/ASAT tetap terjaga.`, 'success');
         }
 
-        async function applyPastedAsasGradesBlock() {
+        function applyPastedAsasGradesBlock() {
             const rawText = document.getElementById('asasGradesPasteArea')?.value || '';
             const lines = rawText.split(/\r?\n/).filter(line => line.trim());
             if (!lines.length) return showToast('Kotak paste ASAS/ASAT masih kosong.', 'error');
@@ -6215,9 +6213,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 st.grades[sem][subj] = rec; applied++;
             }
             saveDatabase(); renderTeacherGradesTable(); renderTeacherAsasTable();
-            const cloudOk = await pushAllStateToCloud();
-            if (cloudOk) showToast(`Nilai ASAS/ASAT berhasil diterapkan untuk ${applied} siswa dan tersimpan di cloud. Nilai Tugas tetap terjaga.`, 'success');
-            else showToast(`Nilai ASAS/ASAT diterapkan untuk ${applied} siswa di perangkat ini, tetapi BELUM tersimpan di cloud. Tekan Simpan setelah koneksi pulih.`, 'error');
+            showToast(`Nilai ASAS/ASAT berhasil diterapkan untuk ${applied} siswa. Nilai Tugas tetap terjaga.`, 'success');
         }
 
         function downloadTaskGradesTemplateXls() {
