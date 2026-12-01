@@ -1338,6 +1338,7 @@ H	S	H	H	H	..."
                         </button>
                     </div>
                 </div>
+                <div id="gradeSaveStatusMain" role="status" aria-live="polite" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600">Status penyimpanan: belum ada proses simpan.</div>
 
                 <!-- KKTP, Auto-Floor & Katrol Nilai Bar -->
                 <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3">
@@ -1464,6 +1465,7 @@ H	S	H	H	H	..."
                         <button type="button" onclick="saveGradesManualAction()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Simpan Nilai ASAS/ASAT</button>
                         <button type="button" onclick="clearGradesManualAction()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">Bersihkan Nilai ASAS/ASAT</button>
                     </div>
+                    <div id="gradeSaveStatusAsas" role="status" aria-live="polite" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600">Status penyimpanan: belum ada proses simpan.</div>
                 </div>
             </div>
 
@@ -2830,13 +2832,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     appState.students.forEach(s => { localByNis[s.nis] = s; });
 
                     const remoteList = [];
-                    // Simpan baseline berdasarkan dokumen CLOUD ASLI, bukan hasil gabungan
-                    // dengan data lokal. Jika baseline memakai hasil gabungan, nilai lokal
-                    // yang belum pernah terkirim akan keliru dianggap sudah tersinkron.
-                    const rawCloudBaseline = {};
                     querySnap.forEach(docItem => {
                         const rDoc = docItem.data();
-                        rawCloudBaseline[String(rDoc.nis || docItem.id)] = JSON.stringify(rDoc);
                         const lDoc = localByNis[rDoc.nis];
                         const mergedGrades = { Ganjil: {}, Genap: {} };
                         ['Ganjil', 'Genap'].forEach(sem => {
@@ -2853,12 +2850,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
 
                     const addedHistorical = ensureStudentsHistoricalAttendanceJulyOct2026(remoteList);
                     appState.students = remoteList;
-                    cloudStudentBaseline = rawCloudBaseline;
-                    // Jika nilai lokal berbeda dari snapshot cloud, jangan buang. Jadwalkan
-                    // pengiriman setelah snapshot selesai diproses.
-                    const hasLocalPendingChanges = remoteList.some(st =>
-                        cloudStudentBaseline[String(st.nis)] !== JSON.stringify(st)
-                    );
+                    cloudStudentBaseline = Object.fromEntries(remoteList.map(st => [String(st.nis), JSON.stringify(st)]));
                     try { localStorage.setItem('mim1_slinga_app_state_backup_v1', JSON.stringify({ savedAt: Date.now(), state: appState })); } catch (_) {}
 
                     updateGlobalBrandingUI();
@@ -2878,7 +2870,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     isApplyingRemoteSnapshot = false;
                     setCloudBadgeState('Cloud Tersinkron', true);
 
-                    if (addedHistorical || hasLocalPendingChanges) saveDatabase();
+                    if (addedHistorical) saveDatabase();
                 }, () => {
                     setCloudBadgeState('Gangguan Koneksi', false);
                 });
@@ -2978,13 +2970,9 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 setCloudBadgeState('Tersimpan Lokal — Cloud Offline', false);
                 return;
             }
-            // Autosinkron terpusat: semua perubahan yang memanggil saveDatabase()
-            // (termasuk input nilai dan paste) dikirim satu kali setelah jeda 500 ms.
-            // Hindari memanggil pushAllStateToCloud() lagi dari tiap handler nilai.
             clearTimeout(cloudSyncTimer);
             setCloudBadgeState('Menyimpan ke Cloud...', true);
             cloudSyncTimer = setTimeout(async () => {
-                cloudSyncTimer = null;
                 const ok = await pushAllStateToCloud();
                 if (!ok) setCloudBadgeState('Gagal Sinkron — Data Lokal Aman', false);
             }, 500);
@@ -6142,19 +6130,101 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             if (teacherGradeMode === 'asas') renderTeacherAsasTable();
         }
 
-        async function saveGradesManualAction() {
-            const subj = document.getElementById('teacherGradeSubjectSelect').value;
-            const sem = document.getElementById('teacherGradeSemesterSelect').value;
-            appState.students.forEach(st => {
-                if (!st.grades) st.grades = createBlankGradesObject();
-                if (!st.grades[sem]) st.grades[sem] = {};
-                st.grades[sem][subj] = normalizeGradeRecord(st.grades[sem][subj]);
+        function setGradeSaveStatus(message, state = 'info') {
+            const styles = {
+                info: 'border-sky-200 bg-sky-50 text-sky-800',
+                saving: 'border-amber-300 bg-amber-50 text-amber-900',
+                success: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+                error: 'border-rose-300 bg-rose-50 text-rose-800'
+            };
+            ['gradeSaveStatusMain', 'gradeSaveStatusAsas'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.className = `rounded-xl border px-3 py-2 text-xs font-bold ${styles[state] || styles.info}`;
+                el.textContent = message;
             });
-            saveDatabase();
-            const ok = await pushAllStateToCloud();
-            renderTeacherGradesTable();
-            if (ok) showToast(`BERHASIL: Nilai ${subj} (${sem}) tersimpan di cloud dan dapat dibuka dari HP/akun siswa.`, 'success');
-            else showToast(`BELUM TERSINKRON: Nilai ${subj} (${sem}) hanya tersimpan di perangkat ini. Periksa koneksi/Firebase lalu coba Simpan lagi.`, 'error');
+        }
+
+        async function saveGradesManualAction() {
+            const subjectEl = document.getElementById('teacherGradeSubjectSelect');
+            const semesterEl = document.getElementById('teacherGradeSemesterSelect');
+            const subj = subjectEl?.value;
+            const sem = semesterEl?.value;
+            if (!subj || !sem) {
+                setGradeSaveStatus('GAGAL: Mata pelajaran atau semester belum dipilih.', 'error');
+                showToast('Pilih mata pelajaran dan semester terlebih dahulu.', 'error');
+                return;
+            }
+
+            saveDatabase(); // Cadangan lokal tetap dibuat sebelum mengirim ke cloud.
+            if (!cloudDb || !cloudUser) {
+                setGradeSaveStatus(`GAGAL KE CLOUD: Nilai ${subj} (${sem}) hanya tersimpan di perangkat ini. Koneksi Firebase belum siap.`, 'error');
+                showToast('Gagal menyimpan ke cloud. Data lokal tetap tersimpan di perangkat ini.', 'error');
+                return;
+            }
+
+            setGradeSaveStatus(`SEDANG MENYIMPAN: ${subj} — Semester ${sem}. Mohon tunggu...`, 'saving');
+            const btns = Array.from(document.querySelectorAll('button[onclick="saveGradesManualAction()"]'));
+            btns.forEach(btn => { btn.disabled = true; btn.dataset.oldText = btn.textContent; btn.textContent = 'Menyimpan...'; });
+
+            try {
+                // Antrikan penulisan agar tidak bertabrakan dengan autosinkron yang sedang berjalan.
+                const writeSelectedGrades = async () => {
+                    let written = 0;
+                    for (const st of appState.students) {
+                        const nis = String(st.nis || '');
+                        if (!nis) throw new Error(`NIS siswa ${st.name || ''} kosong; penyimpanan dihentikan.`);
+                        if (!st.grades) st.grades = createBlankGradesObject();
+                        if (!st.grades[sem]) st.grades[sem] = {};
+                        const record = normalizeGradeRecord(st.grades[sem][subj]);
+                        st.grades[sem][subj] = record;
+                        const studentRef = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'kelas3_students', nis);
+                        // Baca dokumen terbaru agar data siswa dan mata pelajaran lain tidak tertimpa.
+                        const latestSnap = await getDoc(studentRef);
+                        const latestData = latestSnap.exists() ? latestSnap.data() : {};
+                        const latestGrades = latestData.grades || {};
+                        const semesterGrades = Object.assign({}, latestGrades[sem] || {}, { [subj]: record });
+                        const mergedGrades = Object.assign({}, latestGrades, { [sem]: semesterGrades });
+                        await setDoc(studentRef, { nis, grades: mergedGrades }, { merge: true });
+                        written++;
+                    }
+                    return written;
+                };
+                cloudStudentSyncQueue = cloudStudentSyncQueue.then(writeSelectedGrades, writeSelectedGrades);
+                const written = await cloudStudentSyncQueue;
+
+                // Verifikasi baca ulang: jangan tampilkan BERHASIL hanya karena setDoc tidak melempar error.
+                let verified = 0;
+                for (const st of appState.students) {
+                    const nis = String(st.nis || '');
+                    const studentRef = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'kelas3_students', nis);
+                    const checkSnap = await getDoc(studentRef);
+                    if (!checkSnap.exists()) throw new Error(`Verifikasi gagal: dokumen siswa ${nis} tidak ditemukan.`);
+                    const cloudRecord = normalizeGradeRecord(checkSnap.data()?.grades?.[sem]?.[subj]);
+                    const localRecord = normalizeGradeRecord(st.grades?.[sem]?.[subj]);
+                    if (JSON.stringify(cloudRecord) !== JSON.stringify(localRecord)) {
+                        throw new Error(`Verifikasi gagal pada siswa ${st.name || nis}. Data cloud belum sama dengan data yang disimpan.`);
+                    }
+                    verified++;
+                    cloudStudentBaseline[nis] = JSON.stringify(Object.assign({}, checkSnap.data(), { nis }));
+                }
+
+                saveDatabase();
+                setCloudBadgeState('Cloud Tersinkron', true);
+                const successMessage = `BERHASIL: ${subj} (${sem}) tersimpan dan diverifikasi di cloud untuk ${verified} dari ${appState.students.length} siswa.`;
+                setGradeSaveStatus(successMessage, 'success');
+                showToast(successMessage, 'success');
+            } catch (error) {
+                console.error('Simpan nilai ke cloud gagal:', error);
+                setCloudBadgeState('Gagal Sinkron — Periksa Firebase', false);
+                const errorMessage = `GAGAL: ${subj} (${sem}) belum berhasil diverifikasi di cloud. ${error?.message || 'Periksa koneksi dan aturan akses Firebase.'} Data lokal tetap dicadangkan di perangkat ini.`;
+                setGradeSaveStatus(errorMessage, 'error');
+                showToast('Gagal menyimpan nilai ke cloud. Lihat pesan status di tab nilai.', 'error');
+            } finally {
+                btns.forEach(btn => { btn.disabled = false; btn.textContent = btn.dataset.oldText || 'Simpan'; delete btn.dataset.oldText; });
+                renderTeacherGradesTable();
+                if (teacherGradeMode === 'asas') renderTeacherAsasTable();
+            }
         }
 
         function clearGradesManualAction() {
