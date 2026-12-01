@@ -1901,6 +1901,9 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="soalExportToExcel()">📥 Unduh Excel (.xlsx)</button>
+<button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="document.getElementById('soalImportExcelFile').click()">📤 Import Excel (.xlsx)</button>
+<input id="soalImportExcelFile" type="file" accept=".xlsx,.xls" style="display:none" onchange="soalImportFromExcel(event)">
+<span id="soalImportStatus" style="font-size:11px;color:#475569;font-weight:700;"></span>
                             <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="soalPrintActiveReport()">🖨️ Cetak PDF / Landscape</button>
                         </div>
                     </div>
@@ -1918,6 +1921,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
       <span>A. Identitas Madrasah, Mata Pelajaran &amp; Parameter</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" onclick="soalSaveNow()">💾 Simpan Data, Kisi-Kisi &amp; Kunci</button>
+        <span id="soalSaveStatus" style="font-size:11px;color:#475569;font-weight:700;"></span>
         <button class="btn btn-outline btn-sm" onclick="soalResetDefaultData()">🔄 Reset Contoh Awal</button>
       </div>
     </h2>
@@ -7099,17 +7103,31 @@ function soalSaveState() {
 }
 
 async function soalSaveNow() {
+  const statusEl = document.getElementById("soalSaveStatus");
+  if (statusEl) statusEl.textContent = "⏳ Sedang menyimpan...";
   soalSaveState();
   try {
-    if (typeof cloudDb !== "undefined" && cloudDb && typeof cloudUser !== "undefined" && cloudUser) {
-      const synced = await pushAllStateToCloud();
-      if (synced) showToast("Data Analisis Soal & KKTP berhasil disimpan ke cloud. Data dapat dibuka dari HP maupun laptop.", "success");
-      else showToast("Penyimpanan lokal berhasil, tetapi sinkronisasi cloud gagal. Coba tekan Simpan lagi.", "warning");
-    } else {
-      showToast("Data tersimpan di perangkat ini. Cloud belum terhubung; periksa koneksi lalu coba Simpan lagi agar tersinkron ke perangkat lain.", "warning");
+    if (!cloudDb || !cloudUser) {
+      if (statusEl) statusEl.textContent = "⚠ Tersimpan lokal saja — cloud belum terhubung.";
+      showToast("Tersimpan di perangkat ini, tetapi belum tersinkron ke cloud.", "warning");
+      return false;
     }
+    const ref = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'kelas3_state', 'meta');
+    const key = soalSubjectKey(soalAppState.meta.mapel);
+    const expected = Number(soalAppStateBySubject[key]?.updatedAt || 0);
+    const ok = await pushAllStateToCloud();
+    if (!ok) throw new Error("Proses kirim data ke cloud gagal.");
+    const snap = await getDoc(ref);
+    const remote = snap.exists() ? snap.data()?.soalAnalysisKktpBySubject?.[key] : null;
+    if (!remote || Number(remote.updatedAt || 0) < expected) throw new Error("Verifikasi baca ulang cloud gagal. Data lokal tetap aman.");
+    if (statusEl) statusEl.textContent = "✓ BERHASIL TERSIMPAN & TERVERIFIKASI — " + soalAppState.meta.mapel;
+    showToast("Analisis " + soalAppState.meta.mapel + " berhasil tersimpan dan terverifikasi di cloud.", "success");
+    return true;
   } catch (err) {
-    showToast("Gagal menyimpan ke cloud. Periksa koneksi internet lalu coba lagi.", "error");
+    console.error("Simpan Analisis & KKTP:", err);
+    if (statusEl) statusEl.textContent = "✕ GAGAL TERSIMPAN: " + (err?.message || "Periksa koneksi.");
+    showToast("Gagal menyimpan analisis: " + (err?.message || "Periksa koneksi."), "error");
+    return false;
   }
 }
 
@@ -7878,7 +7896,18 @@ async function soalTransferAnalysisScores() {
   if (!subject || !appState.students?.length) {
     showToast("Data mata pelajaran atau siswa belum tersedia.", "error"); return;
   }
+  const sourceKey = soalSubjectKey(subject);
+  const sourceState = soalAppStateBySubject[sourceKey] ||
+    (soalSubjectKey(soalAppState.meta?.mapel) === sourceKey ? soalAppState : null);
+  if (!sourceState || !Array.isArray(sourceState.questions) || !Array.isArray(sourceState.students)) {
+    showToast("Belum ada data analisis tersimpan untuk " + subject + ".", "error");
+    if (statusEl) statusEl.textContent = "Data analisis untuk " + subject + " belum tersedia.";
+    return;
+  }
+  const previousState = soalAppState;
+  soalAppState = soalDeepCopy(sourceState);
   const { computed } = soalComputeAllStudents();
+  soalAppState = previousState;
   const normalizeName = value => String(value || "").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("id-ID").replace(/[^a-z0-9]/g, "");
   const byName = new Map();
@@ -7898,7 +7927,7 @@ async function soalTransferAnalysisScores() {
   if (!matched.length) {
     showToast("Tidak ada nama siswa analisis yang cocok dengan data siswa Wali Kelas.", "error"); return;
   }
-  const targetLabel = target === "asas" ? "ASAS/ASAT" : "Tugas kosong berikutnya";
+  const targetLabel = target === "asas" ? "ASAS/ASAT" : "Tugas kosong berikutnya (jika penuh memakai kolom cadangan)";
   const existing = target === "asas" ? matched.filter(({student}) => {
     const rec = normalizeGradeRecord(student.grades?.[semester]?.[subject]);
     return sanitizeZeroDefaultScore(rec.asas) > 0;
@@ -7906,7 +7935,7 @@ async function soalTransferAnalysisScores() {
   const skipped = computed.length - matched.length;
   const message = `Akan memasukkan nilai analisis ${soalAppState.meta?.mapel || ""} ke ${subject} (${semester}), kolom ${targetLabel}, untuk ${matched.length} siswa.${existing ? `\\n\\n${existing} nilai yang sudah terisi akan ditimpa.` : ""}${skipped ? `\\n\\n${skipped} siswa tidak ditemukan dan akan dilewati.` : ""}\\n\\nLanjutkan?`;
   openCustomConfirm("Konfirmasi Pemindahan Nilai", message, async () => {
-    let fullTaskSkipped = 0;
+    let fallbackTaskUsed = 0;
     matched.forEach(({row, student}) => {
       if (!student.grades) student.grades = createBlankGradesObject();
       if (!student.grades[semester]) student.grades[semester] = {};
@@ -7916,8 +7945,11 @@ async function soalTransferAnalysisScores() {
         rec.asas = score;
       } else {
         // Cari kolom tugas pertama yang masih kosong (0/null), jangan menimpa nilai yang sudah ada.
-        const emptyIndex = rec.tasks.findIndex(v => sanitizeZeroDefaultScore(v) === 0);
-        if (emptyIndex < 0) { fullTaskSkipped++; return; }
+        let emptyIndex = rec.tasks.findIndex(v => sanitizeZeroDefaultScore(v) === 0);
+        if (emptyIndex < 0) {
+          emptyIndex = Math.max(0, Math.min(9, selectedTaskIndex));
+          fallbackTaskUsed++;
+        }
         rec.tasks[emptyIndex] = score;
       }
       student.grades[semester][subject] = rec;
@@ -8142,7 +8174,7 @@ function soalExportToExcel() {
   soalAppState.questions.forEach((q, idx) => {
     ws1Data.push([idx + 1, q.type, q.key, q.maxScore, q.difficulty, q.kbc, q.indicator]);
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws1Data), "1_Identitas_&_Kisi");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws1Data), "1_Identitas_&_Kunci");
 
   const ws2Data = [
     ["No", "Nama Peserta Didik", "Skor PG", "Skor PGK", "Skor Menjodohkan", "Skor Isian", "Skor Uraian", "Skor Mentah", "Nilai Akhir", "Rank", "Predikat", "Status KKTP", "Tindak Lanjut"]
@@ -8154,10 +8186,80 @@ function soalExportToExcel() {
       r.rank, r.predikat, r.status, r.tindak
     ]);
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws2Data), "2_Hasil_Rank_KKTP");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ws2Data), "4_Hasil_Rank_&_KKTP");
 
+  const rawRows = [["No", "NIS", "Nama Peserta Didik", ...soalAppState.questions.map((q,i)=>"Soal "+(i+1))]];
+  soalAppState.students.forEach((st,i)=>rawRows.push([i+1, st.nis || "", st.name, ...soalAppState.questions.map((q,j)=>st.answers?.[j] ?? "")]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rawRows), "2_Input_Jawaban_Siswa");
+  const scoreRows = [["No", "Nama Peserta Didik", ...soalAppState.questions.map((q,i)=>"Skor "+(i+1)), "Skor Mentah", "Nilai Akhir"]];
+  computed.forEach(r=>scoreRows.push([r.absen,r.name,...r.itemScores,r.rawTotal,Number(r.finalScore.toFixed(2))]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(scoreRows), "3_Pengolahan_Skor_Butir");
+  const itemRows = [["No","Jenis","Nilai Kurikulum Berbasis Cinta","Indikator / Kisi-Kisi","Kesukaran (Kisi)","Skor Maks","Rata-Rata Skor","Indeks Kesukaran (P)","Kesukaran Empiris","Daya Pembeda (D)","Kualitas Daya Pembeda","Keputusan / Rekomendasi"]];
+  soalAppState.questions.forEach((q,i)=>itemRows.push([i+1,q.type,q.kbc,q.indicator,q.difficulty,q.maxScore,computed.reduce((a,r)=>a+(r.itemScores[i]||0),0)/Math.max(1,computed.length),"","","","",""]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(itemRows), "5_Analisis_Butir_&_Kisi");
   const safeMapel = soalAppState.meta.mapel.replace(/[^a-zA-Z0-9]/g, "_");
   XLSX.writeFile(wb, `Hasil_Analisis_${safeMapel}_MIM1_Slinga.xlsx`);
+}
+
+async function soalImportFromExcel(event) {
+  const file = event?.target?.files?.[0]; if (!file) return;
+  const status = document.getElementById("soalImportStatus");
+  if (status) status.textContent = "⏳ Membaca workbook...";
+  try {
+    const book = XLSX.read(await file.arrayBuffer(), {type:"array"});
+    const names = book.SheetNames;
+    const identName = names.find(n=>/Identitas/i.test(n));
+    const inputName = names.find(n=>/Input_Jawaban/i.test(n));
+    if (!identName || !inputName) throw new Error("Sheet Identitas & Kunci dan Input Jawaban Siswa wajib tersedia.");
+    const ident = XLSX.utils.sheet_to_json(book.Sheets[identName],{header:1,defval:""});
+    const input = XLSX.utils.sheet_to_json(book.Sheets[inputName],{header:1,defval:""});
+    const clean=v=>String(v??"").trim();
+    const meta={...soalAppState.meta};
+    ident.forEach(row=>{
+      const label=clean(row[0]).toLowerCase(), val=clean(row[2]||row[1]);
+      if(label.includes("madrasah")) meta.sekolah=val||meta.sekolah;
+      else if(label.includes("mata pelajaran")) meta.mapel=val||meta.mapel;
+      else if(label.includes("kelas")) meta.kelas=val||meta.kelas;
+      else if(label.includes("kurikulum")) meta.kurikulum=val||meta.kurikulum;
+      else if(label.includes("guru")) meta.guru=val||meta.guru;
+      else if(label==="nip") meta.nip=val||meta.nip;
+      else if(label.includes("tanggal")) meta.tanggal=val||meta.tanggal;
+      else if(label.includes("kktp")) meta.kktp=Number(row[2]||row[1])||meta.kktp;
+    });
+    const headerAt=ident.findIndex(r=>r.some(v=>/no soal|nomor soal/i.test(clean(v))) && r.some(v=>/jenis/i.test(clean(v))));
+    if(headerAt<0) throw new Error("Header daftar soal tidak ditemukan di sheet Identitas.");
+    const h=ident[headerAt].map(v=>clean(v).toLowerCase());
+    const col=re=>h.findIndex(v=>re.test(v));
+    const questions=[];
+    ident.slice(headerAt+1).forEach(row=>{
+      const n=Number(row[col(/no soal|nomor soal/i)]);
+      if(!n) return;
+      const typ=clean(row[col(/jenis/i)]||"PG").toLowerCase();
+      questions.push({type:/pgk/.test(typ)?"PGK":/menjodoh|jodoh/.test(typ)?"Menjodohkan":/isian/.test(typ)?"Isian":/urai/.test(typ)?"Uraian":"PG",
+        key:clean(row[col(/kunci|pedoman/i)]),maxScore:Number(row[col(/skor maks|bobot/i)])||0,
+        difficulty:/sukar|sulit/i.test(clean(row[col(/kesukaran/i)]))?"Sukar":/mudah/i.test(clean(row[col(/kesukaran/i)]))?"Mudah":"Sedang",
+        kbc:clean(row[col(/nilai kurikulum|cinta/i)]),indicator:clean(row[col(/indikator|kisi/i)])});
+    });
+    if(!questions.length) throw new Error("Tidak ada butir soal yang dapat dibaca.");
+    const ih=input.findIndex(r=>r.some(v=>/nama peserta didik|nama siswa/i.test(clean(v))));
+    if(ih<0) throw new Error("Kolom Nama Peserta Didik tidak ditemukan di sheet Input Jawaban.");
+    const nameCol=input[ih].findIndex(v=>/nama/i.test(clean(v)));
+    const startCol=Math.max(3,input[ih].findIndex(v=>/soal 1|jawaban 1|respon 1/i.test(clean(v)))>=0?input[ih].findIndex(v=>/soal 1|jawaban 1|respon 1/i.test(clean(v))):3);
+    const students=input.slice(ih+1).filter(r=>clean(r[nameCol])).map((r,i)=>{
+      const answers={}; questions.forEach((q,j)=>{const v=r[startCol+j];if(v!==undefined&&clean(v)!=="")answers[j]=v;});
+      return {id:i+1,name:clean(r[nameCol]),answers};
+    });
+    if(!confirm(`Impor ${questions.length} butir dan ${students.length} siswa untuk ${meta.mapel}? Hanya data mapel ini yang diganti; mapel lain tetap tersimpan.`)) return;
+    const fresh={meta,questions,students,currentStudentIdx:0,inputMode:"card",updatedAt:Date.now()};
+    const key=soalSubjectKey(meta.mapel); soalAppStateBySubject[key]=soalDeepCopy(fresh); soalAppState=soalDeepCopy(fresh);
+    soalPersistSubjectStore(); appState.soalAnalysisKktpBySubject=soalDeepCopy(soalAppStateBySubject); appState.soalAnalysisKktp=soalDeepCopy(soalAppState);
+    soalSyncMetaToUI(); soalPopulateStudentDropdown(); soalRecalculateAll();
+    const saved=await soalSaveNow();
+    if(status) status.textContent=saved?"✓ Import dan simpan cloud berhasil.":"⚠ Import lokal berhasil; cloud belum terverifikasi.";
+  } catch(err) {
+    console.error(err); if(status) status.textContent="✕ Import gagal: "+(err.message||err);
+    showToast("Import Excel gagal: "+(err.message||err),"error");
+  } finally { if(event?.target) event.target.value=""; }
 }
 
 function soalSwitchTab(tabId, btn) {
@@ -8258,6 +8360,7 @@ soalRecalculateAll();
             soalPrintTarget,
             soalPrintActiveReport,
             soalExportToExcel,
+            soalImportFromExcel,
             soalSwitchTab
         });
 
