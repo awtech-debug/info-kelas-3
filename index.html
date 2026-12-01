@@ -1323,8 +1323,8 @@ H	S	H	H	H	..."
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <select id="teacherGradeSubjectSelect" onchange="renderTeacherGradesTable()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"></select>
-                        <select id="teacherGradeSemesterSelect" onchange="renderTeacherGradesTable()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
+                        <select id="teacherGradeSubjectSelect" onchange="renderTeacherGradesTable(); renderTeacherAsasTable()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"></select>
+                        <select id="teacherGradeSemesterSelect" onchange="renderTeacherGradesTable(); renderTeacherAsasTable()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
                             <option value="Ganjil">Semester Ganjil</option>
                             <option value="Genap">Semester Genap</option>
                         </select>
@@ -1406,6 +1406,11 @@ H	S	H	H	H	..."
                 </div>
 
                 <!-- Grades Input Table -->
+                <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                    <button type="button" id="teacherGradeModeTasks" onclick="switchTeacherGradeMode('tasks')" class="px-4 py-2 rounded-xl bg-mimblue-700 text-white text-xs font-extrabold">Input Tugas/Ulangan</button>
+                    <button type="button" id="teacherGradeModeAsas" onclick="switchTeacherGradeMode('asas')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold">Input ASAS/ASAT</button>
+                </div>
+                <div id="teacherGradesTasksPanel">
                 <div class="overflow-x-auto rounded-2xl border border-slate-200">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead class="bg-mimblue-700 text-white uppercase text-[11px]">
@@ -1424,14 +1429,29 @@ H	S	H	H	H	..."
                                 <th class="py-2.5 px-1 text-center">T9</th>
                                 <th class="py-2.5 px-1 text-center">T10</th>
                                 <th class="py-2.5 px-2 text-center bg-sky-700" title="Jumlah Tugas dibagi kolom nilai aktif (sebelum prosentase 60%)">Rerata Tugas<br><span class="text-[9px] font-normal normal-case">(Murni)</span></th>
-                                <th class="py-2.5 px-2 text-center bg-amber-600">ASAS/ASAT</th>
-                                <th class="py-2.5 px-2.5 text-center bg-emerald-700" title="60% Rerata Tugas + 40% ASAS/ASAT (aktif saat ASAS/ASAT terisi)">Nilai Akhir<br><span class="text-[9px] font-normal normal-case">(60:40%)</span></th>
+                                <th class="py-2.5 px-2 text-center bg-amber-600 hidden">ASAS/ASAT</th>
+                                <th class="py-2.5 px-2.5 text-center bg-emerald-700 hidden" title="60% Rerata Tugas + 40% ASAS/ASAT (aktif saat ASAS/ASAT terisi)">Nilai Akhir<br><span class="text-[9px] font-normal normal-case">(60:40%)</span></th>
                                 <th class="py-2.5 px-2 text-center">Pred</th>
                                 <th class="py-2.5 px-3">Catatan</th>
                             </tr>
                         </thead>
                         <tbody id="teacherGradesTableBody" class="divide-y divide-slate-100"></tbody>
                     </table>
+                </div>
+            </div>
+
+                <div id="teacherGradesAsasPanel" class="hidden space-y-4">
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Input ASAS/ASAT terpisah dari Tugas/Ulangan. Nilai disimpan pada data siswa yang sama dan akan tampil pada akun siswa setelah sinkronisasi cloud berhasil.</div>
+                    <div class="overflow-x-auto rounded-2xl border border-amber-200">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-amber-600 text-white uppercase text-[11px]"><tr><th class="py-3 px-3">No</th><th class="py-3 px-3">NIS</th><th class="py-3 px-3">Nama Siswa</th><th class="py-3 px-3 text-center">Nilai ASAS/ASAT</th></tr></thead>
+                            <tbody id="teacherAsasTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="saveGradesManualAction()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Simpan Nilai ASAS/ASAT</button>
+                        <button type="button" onclick="clearGradesManualAction()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">Bersihkan Nilai ASAS/ASAT</button>
+                    </div>
                 </div>
             </div>
 
@@ -2445,17 +2465,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
         }
 
         function mergeGradeRecordPreservingManual(localRaw, remoteRaw) {
-            const localRec = normalizeGradeRecord(localRaw);
-            const remoteRec = normalizeGradeRecord(remoteRaw);
-            const mergedTasks = Array.from({ length: 10 }, (_, idx) => {
-                const lVal = localRec.tasks[idx];
-                const rVal = remoteRec.tasks[idx];
-                if (lVal > 0 && rVal === 0) return lVal;
-                return rVal;
-            });
-            const mergedAsas = (localRec.asas > 0 && remoteRec.asas === 0) ? localRec.asas : remoteRec.asas;
-            const mergedNote = remoteRec.note || localRec.note || '';
-            return { tasks: mergedTasks, asas: mergedAsas, note: mergedNote };
+            // Firestore menjadi sumber kebenaran lintas perangkat. Nilai 0/kosong dari cloud
+            // harus dihormati agar tombol Bersihkan/Hapus juga tersinkron ke HP dan akun siswa.
+            if (remoteRaw && typeof remoteRaw === 'object') return normalizeGradeRecord(remoteRaw);
+            return normalizeGradeRecord(localRaw);
         }
 
         function computeTaskTotal(rec) {
@@ -2783,6 +2796,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         if (!document.getElementById('tTabContent-calendar')?.classList.contains('hidden')) renderAcademicCalendarTable();
                         if (!document.getElementById('tTabContent-itemanalysis')?.classList.contains('hidden')) renderItemAnalysisTables();
                     }
+                    try { localStorage.setItem('mim1_slinga_app_state_backup_v1', JSON.stringify({ savedAt: Date.now(), state: appState })); } catch (_) {}
                     isApplyingRemoteSnapshot = false;
                     setCloudBadgeState('Cloud Tersinkron', true);
                 }, () => {
@@ -2815,6 +2829,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
 
                     const addedHistorical = ensureStudentsHistoricalAttendanceJulyOct2026(remoteList);
                     appState.students = remoteList;
+                    try { localStorage.setItem('mim1_slinga_app_state_backup_v1', JSON.stringify({ savedAt: Date.now(), state: appState })); } catch (_) {}
 
                     updateGlobalBrandingUI();
                     if (!document.getElementById('publicScanPanel')?.classList.contains('hidden')) {
@@ -2822,6 +2837,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     }
                     if (appState.currentUserRole === 'student') {
                         renderStudentDashboard();
+                        refreshActiveStudentGradeViews();
                     } else if (appState.currentUserRole === 'teacher') {
                         renderTeacherStudentsTable();
                         renderTeacherAttendanceTable();
@@ -5968,6 +5984,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             const tbody = document.getElementById('teacherGradesTableBody');
 
             renderTenAssignmentTopicsGrid(subj, sem);
+            if (teacherGradeMode === 'asas') renderTeacherAsasTable();
 
             if (appState.students.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="18" class="py-8 text-center text-slate-400">Belum ada data siswa.</td></tr>`;
@@ -6001,16 +6018,39 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         <td class="py-2 px-3 font-extrabold text-slate-900 whitespace-nowrap">${st.name}</td>
                         ${taskInputsHtml}
                         <td class="py-2 px-2 text-center font-extrabold text-sky-900 bg-sky-50/70">${avgTugasRaw.toFixed(1)}</td>
-                        <td class="py-2 px-2 text-center bg-amber-50/40">
+                        <td class="py-2 px-2 text-center bg-amber-50/40 hidden">
                             <input type="number" min="0" max="100" step="0.1" value="${asasClean}" onchange="updateStudentGradeCell('${st.nis}', '${sem}', '${subj}', 'asas', this.value)" class="w-14 px-1.5 py-1 bg-white border border-amber-300 rounded-lg text-xs font-extrabold text-center text-amber-900">
                         </td>
-                        <td class="py-2 px-2.5 text-center font-extrabold ${hasFinal ? 'text-emerald-800 bg-emerald-50/70' : 'text-slate-400 bg-slate-50/60'}">${hasFinal ? finalRaw.toFixed(1) : '-'}</td>
+                        <td class="py-2 px-2.5 text-center font-extrabold hidden ${hasFinal ? 'text-emerald-800 bg-emerald-50/70' : 'text-slate-400 bg-slate-50/60'}">${hasFinal ? finalRaw.toFixed(1) : '-'}</td>
                         <td class="py-2 px-2 text-center">${renderPredikatBadge(predScoreForBadge, true)}</td>
                         <td class="py-2 px-3">
                             <input type="text" value="${rec.note || ''}" onchange="updateStudentGradeCell('${st.nis}', '${sem}', '${subj}', 'note', this.value)" placeholder="Catatan..." class="w-full min-w-[110px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs">
                         </td>
                     </tr>
                 `;
+            }).join('');
+        }
+
+        let teacherGradeMode = 'tasks';
+        function switchTeacherGradeMode(mode) {
+            teacherGradeMode = mode === 'asas' ? 'asas' : 'tasks';
+            document.getElementById('teacherGradesTasksPanel')?.classList.toggle('hidden', teacherGradeMode !== 'tasks');
+            document.getElementById('teacherGradesAsasPanel')?.classList.toggle('hidden', teacherGradeMode !== 'asas');
+            const tasksBtn = document.getElementById('teacherGradeModeTasks');
+            const asasBtn = document.getElementById('teacherGradeModeAsas');
+            if (tasksBtn) tasksBtn.className = `px-4 py-2 rounded-xl text-xs font-extrabold ${teacherGradeMode === 'tasks' ? 'bg-mimblue-700 text-white' : 'bg-slate-100 text-slate-700'}`;
+            if (asasBtn) asasBtn.className = `px-4 py-2 rounded-xl text-xs font-extrabold ${teacherGradeMode === 'asas' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-700'}`;
+            if (teacherGradeMode === 'asas') renderTeacherAsasTable();
+        }
+        function renderTeacherAsasTable() {
+            const tbody = document.getElementById('teacherAsasTableBody');
+            if (!tbody) return;
+            const subj = document.getElementById('teacherGradeSubjectSelect')?.value;
+            const sem = document.getElementById('teacherGradeSemesterSelect')?.value;
+            if (!subj || !sem) return;
+            tbody.innerHTML = appState.students.map((st, idx) => {
+                const rec = normalizeGradeRecord(st.grades?.[sem]?.[subj]);
+                return `<tr><td class="py-2.5 px-3">${idx + 1}</td><td class="py-2.5 px-3 font-mono">${st.nis}</td><td class="py-2.5 px-3 font-bold">${st.name}</td><td class="py-2.5 px-3 text-center"><input type="number" min="0" max="100" step="0.1" value="${sanitizeZeroDefaultScore(rec.asas)}" onchange="updateStudentGradeCell('${st.nis}', '${sem}', '${subj}', 'asas', this.value)" class="w-24 px-2 py-2 text-center font-extrabold bg-amber-50 border border-amber-300 rounded-lg"></td></tr>`;
             }).join('');
         }
 
@@ -6040,6 +6080,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             st.grades[sem][subj] = rec;
             saveDatabase();
             renderTeacherGradesTable();
+            if (teacherGradeMode === 'asas') renderTeacherAsasTable();
         }
 
         async function saveGradesManualAction() {
@@ -6050,9 +6091,11 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 if (!st.grades[sem]) st.grades[sem] = {};
                 st.grades[sem][subj] = normalizeGradeRecord(st.grades[sem][subj]);
             });
-            await pushAllStateToCloud();
+            saveDatabase();
+            const ok = await pushAllStateToCloud();
             renderTeacherGradesTable();
-            showToast(`Nilai ${subj} (${sem}) berhasil disimpan!`, 'success');
+            if (ok) showToast(`BERHASIL: Nilai ${subj} (${sem}) tersimpan di cloud dan dapat dibuka dari HP/akun siswa.`, 'success');
+            else showToast(`BELUM TERSINKRON: Nilai ${subj} (${sem}) hanya tersimpan di perangkat ini. Periksa koneksi/Firebase lalu coba Simpan lagi.`, 'error');
         }
 
         function clearGradesManualAction() {
@@ -6068,9 +6111,11 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         if (!st.grades[sem]) st.grades[sem] = {};
                         st.grades[sem][subj] = { tasks: Array(10).fill(0), asas: 0, note: '' };
                     });
-                    await pushAllStateToCloud();
+                    saveDatabase();
+                    const ok = await pushAllStateToCloud();
                     renderTeacherGradesTable();
-                    showToast(`Seluruh data nilai ${subj} (${sem}) telah dibersihkan.`, 'info');
+                    if (ok) showToast(`BERHASIL: Nilai ${subj} (${sem}) telah dibersihkan dan perubahan tersinkron ke cloud.`, 'success');
+                    else showToast(`DATA DIBERSIHKAN DI PERANGKAT INI, TETAPI BELUM TERSINKRON KE CLOUD.`, 'error');
                 }
             );
         }
@@ -6665,6 +6710,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             applyAutoFloorToActiveSubject,
             applyFairKatrolToActiveSubject,
             renderTeacherGradesTable,
+            renderTeacherAsasTable,
+            switchTeacherGradeMode,
             updateAssignmentTopic,
             updateStudentGradeCell,
             saveGradesManualAction,
