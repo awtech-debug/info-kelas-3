@@ -1477,6 +1477,11 @@ H	S	H	H	H	..."
                         <p class="text-xs text-slate-500">Dilengkapi ranking, tombol urutkan <strong>Rank 1–26 ↔ Urutan Semula</strong>, dropdown materi yang sudah ada nilainya, serta blok tanda tangan dengan tanggal dikosongkan.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <select id="leggerModeSelect" onchange="renderLeggerView()" class="px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-xs font-bold">
+                            <option value="normal">Legger Nilai Biasa</option>
+                            <option value="asli">Legger Nilai Asli (sebelum perbaikan)</option>
+                            <option value="perbaikan">Legger Setelah Perbaikan (KKTP 70)</option>
+                        </select>
                         <select id="leggerSemesterSelect" onchange="renderLeggerView()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
                             <option value="Ganjil">Semester Ganjil</option>
                             <option value="Genap">Semester Genap</option>
@@ -1985,6 +1990,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
       </p>
       <input type="file" id="kisi-file-input" accept=".xlsx,.xls,.docx,.pdf" style="display:none;" onchange="soalHandleKisiUpload(event)" />
       <button class="btn btn-primary" onclick="document.getElementById('kisi-file-input').click()">📂 Pilih File Kisi-Kisi (PDF / DOCX / XLSX)</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="soalSaveNow('kisiSaveStatus')">💾 Simpan Kisi-Kisi</button>
+      <span id="kisiSaveStatus" style="font-size:11px;font-weight:700;color:#475569;"></span>
       <div id="upload-status" class="upload-status"></div>
       <div id="kisi-analysis-summary" style="margin-top:10px; text-align:left; font-size:0.82rem;"></div>
     </div>
@@ -2036,7 +2043,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
         <button class="btn btn-outline btn-sm" id="btn-mode-card" onclick="soalToggleInputMode('card')">📱 Mode Kartu HP (Per Siswa)</button>
         <button class="btn btn-primary btn-sm" id="btn-mode-table" onclick="soalToggleInputMode('table')">📊 Mode Tabel Matriks</button>
         <button class="btn btn-outline btn-sm" onclick="soalAddStudentRow()">+ Tambah Siswa</button>
-        <button class="btn btn-primary btn-sm" onclick="soalSaveNow()">💾 Simpan Jawaban Siswa</button>
+        <button class="btn btn-primary btn-sm" onclick="soalSaveNow('inputSaveStatus')">💾 Simpan Jawaban Siswa</button>
+        <span id="inputSaveStatus" style="font-size:11px;font-weight:700;color:#475569;"></span>
       </div>
     </h2>
 
@@ -2082,6 +2090,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
           <option value="rank">Urutkan: Peringkat (Tertinggi)</option>
           <option value="tidak_tuntas">Filter: Belum Tuntas (&lt; KKTP) Dulu</option>
         </select>
+        <button class="btn btn-primary btn-sm" onclick="soalSaveNow('hasilSaveStatus')">💾 Simpan Laporan/Rank/KKTP</button>
+        <span id="hasilSaveStatus" style="font-size:11px;font-weight:700;color:#475569;"></span>
         <button class="btn btn-primary btn-sm" onclick="soalPrintTarget('tab-hasil')">🖨️ Cetak Laporan Hasil (Landscape)</button>
       </div>
     </h2>
@@ -2179,7 +2189,11 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
 
     <h2 class="section-title no-print">
       <span>Analisis Kualitas Butir Soal (Tingkat Kesukaran, Daya Pembeda &amp; Kisi-Kisi)</span>
-      <button class="btn btn-primary btn-sm" onclick="soalPrintTarget('tab-analisis')">🖨️ Cetak Analisis Soal (Landscape)</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-primary btn-sm" onclick="soalSaveNow('analisisSaveStatus')">💾 Simpan Analisis Butir Soal</button>
+        <span id="analisisSaveStatus" style="font-size:11px;font-weight:700;color:#475569;"></span>
+        <button class="btn btn-primary btn-sm" onclick="soalPrintTarget('tab-analisis')">🖨️ Cetak Analisis Soal (Landscape)</button>
+      </div>
     </h2>
 
     <div class="stats-grid" id="analisis-stats-grid"></div>
@@ -3357,7 +3371,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                 }
             });
             document.getElementById('statAvgGrade').textContent = countFinalSubjects > 0
-                ? (totalFinal / countFinalSubjects).toFixed(1)
+                ? (totalFinal / countFinalSubjects).toFixed(0)
                 : '-';
 
             const monthPicker = document.getElementById('studentAttendanceMonthPicker');
@@ -3666,12 +3680,12 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     <tr class="hover:bg-slate-50">
                         <td class="py-3 px-2.5 font-bold text-slate-500">${idx + 1}</td>
                         <td class="py-3 px-3 font-extrabold text-slate-900">${subj}</td>
-                        <td class="py-3 px-2.5 text-center font-bold text-sky-800 bg-sky-50/40">${avgTaskRaw.toFixed(1)}</td>
+                        <td class="py-3 px-2.5 text-center font-bold text-sky-800 bg-sky-50/40">${avgTaskRaw.toFixed(0)}</td>
                         <td class="py-3 px-2.5 text-center">${renderPredikatBadge(avgTaskRaw, hasTask)}</td>
                         <td class="py-3 px-2.5 text-center">${renderRankBadge(rankTugas, hasTask)}</td>
                         <td class="py-3 px-2.5 text-center font-bold ${hasAsas ? 'text-amber-800' : 'text-slate-400'}">${hasAsas ? asasClean : '-'}</td>
                         <td class="py-3 px-2.5 text-center">${renderRankBadge(rankAsas, hasAsas)}</td>
-                        <td class="py-3 px-2.5 text-center font-extrabold ${hasFinal ? 'text-emerald-800 bg-emerald-50/50' : 'text-slate-400'}">${hasFinal ? finalRaw.toFixed(1) : '-'}</td>
+                        <td class="py-3 px-2.5 text-center font-extrabold ${hasFinal ? 'text-emerald-800 bg-emerald-50/50' : 'text-slate-400'}">${hasFinal ? finalRaw.toFixed(0) : '-'}</td>
                         <td class="py-3 px-2.5 text-center">${renderPredikatBadge(finalRaw || 0, hasFinal)}</td>
                         <td class="py-3 px-2.5 text-center">${renderRankBadge(rankGabungan, hasFinal)}</td>
                     </tr>
@@ -3704,7 +3718,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         <td class="py-2.5 px-2.5 font-extrabold text-slate-900 whitespace-nowrap">${subj}</td>
                         ${taskCells}
                         <td class="py-2.5 px-2.5 text-center font-extrabold text-sky-900 bg-sky-50/70">${totalTugas}</td>
-                        <td class="py-2.5 px-2.5 text-center font-extrabold text-mimblue-800 bg-mimblue-50/50">${avgTugas.toFixed(1)}</td>
+                        <td class="py-2.5 px-2.5 text-center font-extrabold text-mimblue-800 bg-mimblue-50/50">${avgTugas.toFixed(0)}</td>
                         <td class="py-2.5 px-2.5 text-center">${renderPredikatBadge(avgTugas, hasTugas)}</td>
                         <td class="py-2.5 px-2.5 text-center">${renderRankBadge(rankTugas, hasTugas)}</td>
                     </tr>
@@ -3754,14 +3768,14 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         <td class="py-2.5 px-4 font-extrabold text-slate-900">${subj}</td>
                         <td class="py-2.5 px-3 text-center font-extrabold ${hasAsas ? 'text-amber-800 bg-amber-50/60' : 'text-slate-400'}">${hasAsas ? asasScore : '-'}</td>
                         <td class="py-2.5 px-3 text-center font-bold ${hasAsas ? 'text-slate-800' : 'text-slate-400'}">${hasAsas ? asasScore : '-'}</td>
-                        <td class="py-2.5 px-3 text-center font-bold ${hasAsas ? 'text-slate-800' : 'text-slate-400'}">${hasAsas ? asasScore.toFixed(1) : '-'}</td>
+                        <td class="py-2.5 px-3 text-center font-bold ${hasAsas ? 'text-slate-800' : 'text-slate-400'}">${hasAsas ? asasScore.toFixed(0) : '-'}</td>
                         <td class="py-2.5 px-3 text-center">${renderPredikatBadge(asasScore, hasAsas)}</td>
                         <td class="py-2.5 px-3 text-center">${renderRankBadge(rankAsas, hasAsas)}</td>
                     </tr>
                 `;
             });
 
-            const avgAsas = activeAsasCount > 0 ? (sumAsas / activeAsasCount).toFixed(1) : '-';
+            const avgAsas = activeAsasCount > 0 ? (sumAsas / activeAsasCount).toFixed(0) : '-';
             rowsHtml.push(`
                 <tr class="bg-amber-50 font-extrabold text-slate-900 border-t-2 border-amber-200">
                     <td colspan="2" class="py-2.5 px-4">Ringkasan ASAS / ASAT (${activeAsasCount} Mapel Terisi)</td>
@@ -3798,9 +3812,9 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     <tr class="hover:bg-slate-50">
                         <td class="py-2.5 px-3 font-bold text-slate-500">${idx + 1}</td>
                         <td class="py-2.5 px-4 font-extrabold text-slate-900">${subj}</td>
-                        <td class="py-2.5 px-3 text-center font-bold text-sky-800">${avgTugas.toFixed(1)}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-sky-800">${avgTugas.toFixed(0)}</td>
                         <td class="py-2.5 px-3 text-center font-bold ${hasAsas ? 'text-amber-800' : 'text-slate-400'}">${hasAsas ? asasScore : '-'}</td>
-                        <td class="py-2.5 px-3 text-center font-extrabold ${hasFinal ? 'text-emerald-800 bg-emerald-50/60' : 'text-slate-400'}">${hasFinal ? finalScore.toFixed(1) : '-'}</td>
+                        <td class="py-2.5 px-3 text-center font-extrabold ${hasFinal ? 'text-emerald-800 bg-emerald-50/60' : 'text-slate-400'}">${hasFinal ? finalScore.toFixed(0) : '-'}</td>
                         <td class="py-2.5 px-3 text-center">${renderPredikatBadge(finalScore || 0, hasFinal)}</td>
                         <td class="py-2.5 px-3 text-center">${renderRankBadge(rankGabungan, hasFinal)}</td>
                     </tr>
@@ -4147,6 +4161,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
         }
 
         function computeLeggerRows(sem, subTab, matFilter) {
+            const mode = document.getElementById('leggerModeSelect')?.value || 'normal';
             const rows = appState.students.map((st, origIdx) => {
                 const perSubjScores = {};
                 let totalScore = 0;
@@ -4157,7 +4172,11 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     let val = 0;
                     let hasVal = false;
 
-                    if (subTab === 'tugas') {
+                    if (mode === 'asli' || mode === 'perbaikan') {
+                        const original = computeGradeFinalScore(rec);
+                        hasVal = original !== null && original > 0;
+                        val = hasVal ? (mode === 'perbaikan' ? Math.max(70, original) : original) : 0;
+                    } else if (subTab === 'tugas') {
                         if (matFilter && matFilter.startsWith('T_')) {
                             const tIdx = parseInt(matFilter.split('_')[1], 10);
                             val = sanitizeZeroDefaultScore(rec.tasks[tIdx]);
@@ -4180,7 +4199,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         }
                     }
 
-                    perSubjScores[subj] = { val, hasVal };
+                    perSubjScores[subj] = { val, hasVal, belowKktp: hasVal && mode === 'asli' && val < 70 };
                     if (hasVal) {
                         totalScore += val;
                         activeSubjects++;
@@ -4237,11 +4256,18 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             const tbodyEl = document.getElementById('leggerTableTbody');
             if (!theadEl || !tbodyEl) return;
 
+            const mode = document.getElementById('leggerModeSelect')?.value || 'normal';
             const matLabel = matFilter.startsWith('T_')
                 ? ` • Materi: T${parseInt(matFilter.split('_')[1], 10) + 1}`
                 : ' • Semua Tugas';
 
-            if (subTab === 'tugas') {
+            if (mode === 'asli') {
+                titleEl.textContent = 'LEGGER NILAI ASLI (SEBELUM PERBAIKAN) — MIM 1 SLINGA';
+                subEl.textContent = `Semester ${sem} • Nilai asli; sel merah menunjukkan nilai di bawah KKTP 70 • Tahun Pelajaran ${appState.settings.academicYear}`;
+            } else if (mode === 'perbaikan') {
+                titleEl.textContent = 'LEGGER NILAI SETELAH PERBAIKAN (KKTP 70) — MIM 1 SLINGA';
+                subEl.textContent = `Semester ${sem} • Nilai di bawah 70 dinaikkan menjadi 70; nilai ≥70 tetap • Tahun Pelajaran ${appState.settings.academicYear}`;
+            } else if (subTab === 'tugas') {
                 titleEl.textContent = 'LEGGER RATA-RATA TUGAS KELAS 3 — MIM 1 SLINGA';
                 subEl.textContent = `Semester ${sem} • Tahun Pelajaran ${appState.settings.academicYear}${matLabel} (Tanpa ASAS/ASAT)`;
             } else if (subTab === 'asas') {
@@ -4269,8 +4295,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             tbodyEl.innerHTML = rows.map((row, idx) => {
                 const cells = SUBJECTS_LIST.map(subj => {
                     const info = row.perSubjScores[subj];
-                    const formatted = info.hasVal ? info.val.toFixed(1) : '0.0';
-                    return `<td class="border border-slate-200 px-1.5 py-1.5 text-center font-semibold ${info.hasVal ? 'text-slate-900' : 'text-slate-400'}">${formatted}</td>`;
+                    const formatted = info.hasVal ? info.val.toFixed(0) : '0.0';
+                    return `<td class="border border-slate-200 px-1.5 py-1.5 text-center font-semibold ${info.belowKktp ? 'bg-red-100 text-red-800 font-extrabold' : (info.hasVal ? 'text-slate-900' : 'text-slate-400')}">${formatted}</td>`;
                 }).join('');
 
                 return `
@@ -4279,8 +4305,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         <td class="border border-slate-200 px-2 py-1.5 text-center font-mono text-slate-700">${row.st.nis}</td>
                         <td class="border border-slate-200 px-2.5 py-1.5 font-bold text-slate-900 whitespace-nowrap">${row.st.name}</td>
                         ${cells}
-                        <td class="border border-slate-200 px-2 py-1.5 text-center font-extrabold text-sky-900 bg-sky-50/60">${row.totalScore.toFixed(1)}</td>
-                        <td class="border border-slate-200 px-2 py-1.5 text-center font-extrabold text-mimblue-900 bg-mimblue-50/50">${row.avgScore.toFixed(1)}</td>
+                        <td class="border border-slate-200 px-2 py-1.5 text-center font-extrabold text-sky-900 bg-sky-50/60">${row.totalScore.toFixed(0)}</td>
+                        <td class="border border-slate-200 px-2 py-1.5 text-center font-extrabold text-mimblue-900 bg-mimblue-50/50">${row.avgScore.toFixed(0)}</td>
                         <td class="border border-slate-200 px-2 py-1.5 text-center font-extrabold text-amber-900 bg-amber-50/70">${row.rank ? `#${row.rank}` : '-'}</td>
                     </tr>
                 `;
@@ -4303,10 +4329,10 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                     Nama_Siswa: r.st.name
                 };
                 SUBJECTS_LIST.forEach(subj => {
-                    obj[subj] = Number((r.perSubjScores[subj]?.val || 0).toFixed(1));
+                    obj[subj] = Number((r.perSubjScores[subj]?.val || 0).toFixed(0));
                 });
-                obj['Jumlah'] = Number(r.totalScore.toFixed(1));
-                obj['Rata_Rata'] = Number(r.avgScore.toFixed(1));
+                obj['Jumlah'] = Number(r.totalScore.toFixed(0));
+                obj['Rata_Rata'] = Number(r.avgScore.toFixed(0));
                 obj['Ranking'] = r.rank || '';
                 return obj;
             });
@@ -4314,7 +4340,8 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             const ws = XLSX.utils.json_to_sheet(exportData);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, `Legger_${subTab}`);
-            XLSX.writeFile(wb, `Legger_${subTab}_${sem}_Kelas3_MIM1Slinga.xlsx`);
+            const mode = document.getElementById('leggerModeSelect')?.value || 'normal';
+            XLSX.writeFile(wb, `Legger_${mode}_${subTab}_${sem}_Kelas3_MIM1Slinga.xlsx`);
             showToast('Ekspor Excel Legger Nilai berhasil!', 'success');
         }
 
@@ -4995,7 +5022,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
 
                 const denom = Math.max(1, countAnswered || totalStudents) * maxSc;
                 const pct = countAnswered > 0 ? Math.min(100, Math.round((sumObtained / denom) * 100)) : 0;
-                const avgSc = countAnswered > 0 ? (sumObtained / countAnswered).toFixed(2) : '0.00';
+                const avgSc = countAnswered > 0 ? (sumObtained / countAnswered).toFixed(0) : '0.00';
                 const category = countAnswered === 0 ? 'Belum Diinput'
                     : (pct >= 75 ? 'Mudah' : (pct >= 40 ? 'Sedang' : 'Sukar'));
 
@@ -6068,11 +6095,11 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         <td class="py-2 px-2.5 font-mono font-bold text-mimblue-800">${st.nis}</td>
                         <td class="py-2 px-3 font-extrabold text-slate-900 whitespace-nowrap">${st.name}</td>
                         ${taskInputsHtml}
-                        <td class="py-2 px-2 text-center font-extrabold text-sky-900 bg-sky-50/70">${avgTugasRaw.toFixed(1)}</td>
+                        <td class="py-2 px-2 text-center font-extrabold text-sky-900 bg-sky-50/70">${avgTugasRaw.toFixed(0)}</td>
                         <td class="py-2 px-2 text-center bg-amber-50/40 hidden">
                             <input type="number" min="0" max="100" step="0.1" value="${asasClean}" onchange="updateStudentGradeCell('${st.nis}', '${sem}', '${subj}', 'asas', this.value)" class="w-14 px-1.5 py-1 bg-white border border-amber-300 rounded-lg text-xs font-extrabold text-center text-amber-900">
                         </td>
-                        <td class="py-2 px-2.5 text-center font-extrabold hidden ${hasFinal ? 'text-emerald-800 bg-emerald-50/70' : 'text-slate-400 bg-slate-50/60'}">${hasFinal ? finalRaw.toFixed(1) : '-'}</td>
+                        <td class="py-2 px-2.5 text-center font-extrabold hidden ${hasFinal ? 'text-emerald-800 bg-emerald-50/70' : 'text-slate-400 bg-slate-50/60'}">${hasFinal ? finalRaw.toFixed(0) : '-'}</td>
                         <td class="py-2 px-2 text-center">${renderPredikatBadge(predScoreForBadge, true)}</td>
                         <td class="py-2 px-3">
                             <input type="text" value="${rec.note || ''}" onchange="updateStudentGradeCell('${st.nis}', '${sem}', '${subj}', 'note', this.value)" placeholder="Catatan..." class="w-full min-w-[110px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs">
@@ -6394,7 +6421,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
             SUBJECTS_LIST.forEach(subj => {
                 const rows = appState.students.map((st, idx) => {
                     const rec = normalizeGradeRecord(st.grades?.[sem]?.[subj]);
-                    const avgT = Number(computeTaskAverage(rec).toFixed(1));
+                    const avgT = Number(computeTaskAverage(rec).toFixed(0));
                     const asasV = sanitizeZeroDefaultScore(rec.asas);
                     const finV = computeGradeFinalScore(rec);
                     return {
@@ -6413,7 +6440,7 @@ A	B	C	A,C	A-1,B-2	45	3" class="w-full px-3 py-2 bg-white border border-mimblue-3
                         T10: sanitizeZeroDefaultScore(rec.tasks[9]),
                         Rerata_Tugas_Murni: avgT,
                         ASAS_ASAT: asasV,
-                        Nilai_Akhir_60_40: finV !== null ? Number(finV.toFixed(1)) : 0,
+                        Nilai_Akhir_60_40: finV !== null ? Number(finV.toFixed(0)) : 0,
                         Predikat: getPredikat(finV !== null && finV > 0 ? finV : avgT).letter,
                         Catatan: rec.note || ''
                     };
@@ -7102,31 +7129,33 @@ function soalSaveState() {
   }
 }
 
-async function soalSaveNow() {
-  const statusEl = document.getElementById("soalSaveStatus");
-  if (statusEl) statusEl.textContent = "⏳ Sedang menyimpan...";
+async function soalSaveNow(statusTargetId = null) {
+  const statusIds = ['soalSaveStatus','kisiSaveStatus','inputSaveStatus','hasilSaveStatus','analisisSaveStatus'];
+  const targets = statusTargetId ? [statusTargetId] : statusIds;
+  const setStatus = (msg, color) => targets.forEach(id => { const el=document.getElementById(id); if(el){el.textContent=msg;el.style.color=color;} });
+  setStatus('⏳ Sedang menyimpan...', '#a16207');
   soalSaveState();
   try {
     if (!cloudDb || !cloudUser) {
-      if (statusEl) statusEl.textContent = "⚠ Tersimpan lokal saja — cloud belum terhubung.";
-      showToast("Tersimpan di perangkat ini, tetapi belum tersinkron ke cloud.", "warning");
+      setStatus('⚠ TERSIMPAN LOKAL — cloud belum terhubung.', '#b45309');
+      showToast('Tersimpan di perangkat ini, tetapi belum tersinkron ke cloud.', 'warning');
       return false;
     }
     const ref = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'kelas3_state', 'meta');
     const key = soalSubjectKey(soalAppState.meta.mapel);
     const expected = Number(soalAppStateBySubject[key]?.updatedAt || 0);
     const ok = await pushAllStateToCloud();
-    if (!ok) throw new Error("Proses kirim data ke cloud gagal.");
+    if (!ok) throw new Error('Proses kirim data ke cloud gagal.');
     const snap = await getDoc(ref);
     const remote = snap.exists() ? snap.data()?.soalAnalysisKktpBySubject?.[key] : null;
-    if (!remote || Number(remote.updatedAt || 0) < expected) throw new Error("Verifikasi baca ulang cloud gagal. Data lokal tetap aman.");
-    if (statusEl) statusEl.textContent = "✓ BERHASIL TERSIMPAN & TERVERIFIKASI — " + soalAppState.meta.mapel;
-    showToast("Analisis " + soalAppState.meta.mapel + " berhasil tersimpan dan terverifikasi di cloud.", "success");
+    if (!remote || Number(remote.updatedAt || 0) < expected) throw new Error('Verifikasi baca ulang cloud gagal. Data lokal tetap aman.');
+    setStatus('✓ BERHASIL TERSIMPAN & TERVERIFIKASI — ' + soalAppState.meta.mapel, '#15803d');
+    showToast('Data ' + soalAppState.meta.mapel + ' berhasil tersimpan dan terverifikasi di cloud.', 'success');
     return true;
   } catch (err) {
-    console.error("Simpan Analisis & KKTP:", err);
-    if (statusEl) statusEl.textContent = "✕ GAGAL TERSIMPAN: " + (err?.message || "Periksa koneksi.");
-    showToast("Gagal menyimpan analisis: " + (err?.message || "Periksa koneksi."), "error");
+    console.error('Simpan Analisis & KKTP:', err);
+    setStatus('✕ GAGAL TERSIMPAN: ' + (err?.message || 'Periksa koneksi.'), '#b91c1c');
+    showToast('Gagal menyimpan: ' + (err?.message || 'Periksa koneksi.'), 'error');
     return false;
   }
 }
@@ -7542,6 +7571,14 @@ function soalComputeItemScore(q, rawAns) {
     return (k !== "" && a === k) ? maxS : 0;
   }
 
+  if (q.type === "Menjodohkan") {
+    const answer = String(rawAns).trim().toUpperCase();
+    const key = String(q.key || "").trim().toUpperCase();
+    if (/^[A-F]$/.test(answer) && /^[A-F]$/.test(key)) return answer === key ? maxS : 0;
+    const num = parseFloat(rawAns);
+    return Number.isNaN(num) ? 0 : Math.min(maxS, Math.max(0, num));
+  }
+
   if (q.type === "PGK") {
     const keys = String(q.key || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean);
     const ans = [...new Set(String(rawAns).toUpperCase().split(",").map(s => s.trim()).filter(Boolean))];
@@ -7624,7 +7661,7 @@ function soalRenderQuestionsTable() {
         <input type="number" min="0" step="0.5" value="${q.maxScore}" class="center"
                onchange="soalUpdateQuestion(${idx}, 'maxScore', parseFloat(this.value)||0)" />
       </td>
-      <td class="center">${weight.toFixed(1)}%</td>
+      <td class="center">${weight.toFixed(0)}%</td>
       <td>
         <select onchange="soalUpdateQuestion(${idx}, 'difficulty', this.value)">
           <option value="Mudah" ${q.difficulty === 'Mudah' ? 'selected' : ''}>Mudah</option>
@@ -7757,6 +7794,18 @@ function soalRenderStudentCard() {
         `<button type="button" class="opt-btn ${selectedArr.includes(o) ? 'selected' : ''}"
                  onclick="soalToggleStudentPgk(${qIdx}, '${o}')">${o}</button>`
       ).join("") + `</div>`;
+    } else if (q.type === "Menjodohkan") {
+      const matchOpts = ["A","B","C","D","E","F"];
+      const isLetter = /^[A-F]$/i.test(curAns.trim());
+      controlHtml = `
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;">
+          <span style="font-size:0.78rem;color:var(--muted);">Jawaban pasangan:</span>
+          ${matchOpts.map(o => `<button type="button" class="opt-btn ${curAns.toUpperCase()===o?'selected':''}" onclick="soalSetStudentManualScore(${qIdx}, '${o}')">${o}</button>`).join('')}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:0.78rem;color:var(--muted);">Atau masukkan nilai:</span>
+          <input type="number" min="0" max="${q.maxScore}" step="0.5" value="${isLetter?'':curAns}" placeholder="0–${q.maxScore}" style="width:90px;text-align:center;font-weight:700;" onchange="soalSetStudentManualScore(${qIdx}, this.value)" />
+        </div>`;
     } else {
       controlHtml = `
         <div style="display:flex; align-items:center; gap:6px;">
@@ -7775,7 +7824,7 @@ function soalRenderStudentCard() {
       </div>
       <div>${controlHtml}</div>
       <div style="min-width:75px; text-align:right; font-weight:700; color:var(--primary);">
-        +${itemScore.toFixed(1)} / ${q.maxScore}
+        +${itemScore.toFixed(0)} / ${q.maxScore}
       </div>
     `;
     container.appendChild(card);
@@ -7811,7 +7860,7 @@ function soalSetStudentManualScore(qIdx, val) {
 function soalUpdateCardLiveScore() {
   const { computed } = soalComputeAllStudents();
   const cur = computed[soalAppState.currentStudentIdx];
-  if (cur) document.getElementById("card-live-score").textContent = `${cur.finalScore.toFixed(2)} (${cur.status})`;
+  if (cur) document.getElementById("card-live-score").textContent = `${cur.finalScore.toFixed(0)} (${cur.status})`;
 }
 
 function soalRenderMatrixTable() {
@@ -7836,18 +7885,11 @@ function soalRenderMatrixTable() {
     `;
     soalAppState.questions.forEach((q, qIdx) => {
       const val = st.answers[qIdx] !== undefined ? st.answers[qIdx] : "";
+      const isMatching = q.type === "Menjodohkan";
       const isManual = (q.type !== "PG" && q.type !== "PGK");
-      rowHtml += `
-        <td>
-          <input type="${isManual ? 'number' : 'text'}"
-                 ${isManual ? `min="0" max="${q.maxScore}" step="0.5"` : ''}
-                 value="${soalEscapeHtml(String(val))}"
-                 class="center"
-                 onchange="soalUpdateMatrixAns(${sIdx}, ${qIdx}, this.value)" />
-        </td>
-      `;
+      rowHtml += `<td>${isMatching ? `<select class="center" onchange="soalUpdateMatrixAns(${sIdx}, ${qIdx}, this.value)" style="max-width:90px;"><option value="">—</option>${["A","B","C","D","E","F"].map(o=>`<option value="${o}" ${String(val).toUpperCase()===o?'selected':''}>${o}</option>`).join('')}</select><input type="number" min="0" max="${q.maxScore}" step="0.5" placeholder="Nilai" value="${/^[A-F]$/i.test(String(val))?'':soalEscapeHtml(String(val))}" style="width:65px;" onchange="soalUpdateMatrixAns(${sIdx}, ${qIdx}, this.value)" />` : `<input type="${isManual ? 'number' : 'text'}" ${isManual ? `min="0" max="${q.maxScore}" step="0.5"` : ''} value="${soalEscapeHtml(String(val))}" class="center" onchange="soalUpdateMatrixAns(${sIdx}, ${qIdx}, this.value)" />`}</td>`;
     });
-    rowHtml += `<td class="center bold" style="color:var(--primary);">${computed[sIdx].finalScore.toFixed(1)}</td>`;
+    rowHtml += `<td class="center bold" style="color:var(--primary);">${computed[sIdx].finalScore.toFixed(0)}</td>`;
     tr.innerHTML = rowHtml;
     tbody.appendChild(tr);
   });
@@ -8022,10 +8064,10 @@ function soalRenderResultsTab() {
   const pctTuntas = n > 0 ? (tuntasCount / n) * 100 : 0;
 
   document.getElementById("hasil-stats-grid").innerHTML = `
-    <div class="stat-card"><div class="stat-lbl">Rata-Rata Kelas</div><div class="stat-val">${avg.toFixed(2)}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Nilai Tertinggi</div><div class="stat-val">${maxV.toFixed(2)}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Nilai Terendah</div><div class="stat-val">${minV.toFixed(2)}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Tuntas (&ge; ${kktp})</div><div class="stat-val">${tuntasCount} / ${n} (${pctTuntas.toFixed(1)}%)</div></div>
+    <div class="stat-card"><div class="stat-lbl">Rata-Rata Kelas</div><div class="stat-val">${avg.toFixed(0)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Nilai Tertinggi</div><div class="stat-val">${maxV.toFixed(0)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Nilai Terendah</div><div class="stat-val">${minV.toFixed(0)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Tuntas (&ge; ${kktp})</div><div class="stat-val">${tuntasCount} / ${n} (${pctTuntas.toFixed(0)}%)</div></div>
   `;
 
   const tbody = document.getElementById("tbody-hasil");
@@ -8035,13 +8077,13 @@ function soalRenderResultsTab() {
     tr.innerHTML = `
       <td class="center">${row.absen}</td>
       <td class="bold">${soalEscapeHtml(row.name)}</td>
-      <td class="center">${row.byType.PG.toFixed(1)}</td>
-      <td class="center">${row.byType.PGK.toFixed(1)}</td>
-      <td class="center">${row.byType.Menjodohkan.toFixed(1)}</td>
-      <td class="center">${row.byType.Isian.toFixed(1)}</td>
-      <td class="center">${row.byType.Uraian.toFixed(1)}</td>
-      <td class="center">${row.rawTotal.toFixed(1)}</td>
-      <td class="center bold">${row.finalScore.toFixed(2)}</td>
+      <td class="center">${row.byType.PG.toFixed(0)}</td>
+      <td class="center">${row.byType.PGK.toFixed(0)}</td>
+      <td class="center">${row.byType.Menjodohkan.toFixed(0)}</td>
+      <td class="center">${row.byType.Isian.toFixed(0)}</td>
+      <td class="center">${row.byType.Uraian.toFixed(0)}</td>
+      <td class="center">${row.rawTotal.toFixed(0)}</td>
+      <td class="center bold">${row.finalScore.toFixed(0)}</td>
       <td class="center bold">${row.rank}</td>
       <td class="center">${row.predikat}</td>
       <td class="center"><span class="badge ${row.status === 'TUNTAS' ? 'badge-tuntas' : 'badge-tidak'}">${row.status}</span></td>
@@ -8053,8 +8095,8 @@ function soalRenderResultsTab() {
   document.getElementById("tfoot-hasil").innerHTML = `
     <tr style="background:#e6f4f1; font-weight:700;">
       <td colspan="8" class="right">RATA-RATA NILAI AKHIR KELAS:</td>
-      <td class="center">${avg.toFixed(2)}</td>
-      <td colspan="4">Ketuntasan Klasikal: ${pctTuntas.toFixed(1)}% (KKTP &ge; ${kktp})</td>
+      <td class="center">${avg.toFixed(0)}</td>
+      <td colspan="4">Ketuntasan Klasikal: ${pctTuntas.toFixed(0)}% (KKTP &ge; ${kktp})</td>
     </tr>
   `;
 
@@ -8062,7 +8104,7 @@ function soalRenderResultsTab() {
     <tr><td>Jumlah Peserta Didik</td><td class="center bold">${n} Siswa</td></tr>
     <tr><td>Jumlah Tuntas (&ge; ${kktp})</td><td class="center bold" style="color:var(--success-text);">${tuntasCount} Siswa</td></tr>
     <tr><td>Jumlah Tidak Tuntas (&lt; ${kktp})</td><td class="center bold" style="color:var(--danger-text);">${tidakCount} Siswa</td></tr>
-    <tr><td>Persentase Ketuntasan Klasikal</td><td class="center bold">${pctTuntas.toFixed(1)}%</td></tr>
+    <tr><td>Persentase Ketuntasan Klasikal</td><td class="center bold">${pctTuntas.toFixed(0)}%</td></tr>
   `;
 
   const rA = computed.filter(c => c.finalScore >= 90).length;
@@ -8136,10 +8178,10 @@ function soalRenderAnalisisTab() {
       <td>${soalEscapeHtml(q.indicator || '-')}</td>
       <td class="center">${q.difficulty}</td>
       <td class="center">${maxS}</td>
-      <td class="center">${avgItem.toFixed(2)}</td>
-      <td class="center bold">${pIdx.toFixed(2)}</td>
+      <td class="center">${avgItem.toFixed(0)}</td>
+      <td class="center bold">${pIdx.toFixed(0)}</td>
       <td class="center">${empCat}</td>
-      <td class="center bold">${dIdx.toFixed(2)}</td>
+      <td class="center bold">${dIdx.toFixed(0)}</td>
       <td class="center"><span class="badge ${badgeCls}">${decision}</span></td>
     `;
     tbody.appendChild(tr);
@@ -8182,7 +8224,7 @@ function soalExportToExcel() {
   computed.forEach(r => {
     ws2Data.push([
       r.absen, r.name, r.byType.PG, r.byType.PGK, r.byType.Menjodohkan,
-      r.byType.Isian, r.byType.Uraian, r.rawTotal, Number(r.finalScore.toFixed(2)),
+      r.byType.Isian, r.byType.Uraian, r.rawTotal, Number(r.finalScore.toFixed(0)),
       r.rank, r.predikat, r.status, r.tindak
     ]);
   });
@@ -8192,7 +8234,7 @@ function soalExportToExcel() {
   soalAppState.students.forEach((st,i)=>rawRows.push([i+1, st.nis || "", st.name, ...soalAppState.questions.map((q,j)=>st.answers?.[j] ?? "")]));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rawRows), "2_Input_Jawaban_Siswa");
   const scoreRows = [["No", "Nama Peserta Didik", ...soalAppState.questions.map((q,i)=>"Skor "+(i+1)), "Skor Mentah", "Nilai Akhir"]];
-  computed.forEach(r=>scoreRows.push([r.absen,r.name,...r.itemScores,r.rawTotal,Number(r.finalScore.toFixed(2))]));
+  computed.forEach(r=>scoreRows.push([r.absen,r.name,...r.itemScores,r.rawTotal,Number(r.finalScore.toFixed(0))]));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(scoreRows), "3_Pengolahan_Skor_Butir");
   const itemRows = [["No","Jenis","Nilai Kurikulum Berbasis Cinta","Indikator / Kisi-Kisi","Kesukaran (Kisi)","Skor Maks","Rata-Rata Skor","Indeks Kesukaran (P)","Kesukaran Empiris","Daya Pembeda (D)","Kualitas Daya Pembeda","Keputusan / Rekomendasi"]];
   soalAppState.questions.forEach((q,i)=>itemRows.push([i+1,q.type,q.kbc,q.indicator,q.difficulty,q.maxScore,computed.reduce((a,r)=>a+(r.itemScores[i]||0),0)/Math.max(1,computed.length),"","","","",""]));
